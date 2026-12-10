@@ -1,0 +1,98 @@
+// Skema Prisma ARUNA.
+// Tahap fondasi: hanya tabel dummy `Contoh` dan tabel bawaan Better Auth.
+// Rancangan tabel ARUNA yang sebenarnya menyusul di issue lain.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// Tabel dummy untuk menguji Prisma, form, tabel, dan grafik.
+/// Dihapus setelah skema final ARUNA siap.
+model Contoh {
+  id        Int      @id @default(autoincrement())
+  nama      String   @db.VarChar(100)
+  tanggal   DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@map("contoh")
+}
+
+// ---------------------------------------------------------------------------
+// Tabel bawaan Better Auth. Dibuat ulang dengan:
+//   npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma
+// Setelah generate, ubah `@@index([userId(length: 191)])` menjadi
+// `@@index([userId])`. userId sudah VARCHAR(191), jadi panjang prefiks itu
+// membuat `prisma migrate dev` terus mendeteksi perubahan di MySQL/MariaDB.
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id
+  name            String    @db.Text
+  email           String
+  emailVerified   Boolean   @default(false)
+  image           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  username        String?
+  displayUsername String?   @db.Text
+  role            String?   @db.Text
+  sessions        Session[]
+  accounts        Account[]
+
+  @@unique([email])
+  @@unique([username])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?  @db.Text
+  userAgent String?  @db.Text
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @db.Text
+  providerId            String    @db.Text
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String   @db.Text
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier(length: 191)])
+  @@map("verification")
+}
