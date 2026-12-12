@@ -27,6 +27,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -48,73 +49,82 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Palet diadaptasi dari visactor-next-template (MIT, lihat bagian Kredit di README).
+ * Nilai HSL template dikonversi ke oklch. Perbedaan yang disengaja:
+ * - teks di atas warna primer selalu terang (teks gelap template hanya 2,7:1 di mode gelap);
+ * - destructive memakai nilai shadcn agar teks pesan error tetap terbaca;
+ * - warna sidebar, grafik, dan naik/turun dijadikan token, bukan kelas warna langsung.
+ */
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.137 0.036 258.526);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.137 0.036 258.526);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.137 0.036 258.526);
+  --primary: oklch(0.501 0.281 263.83);
+  --primary-foreground: oklch(0.984 0.003 247.858);
+  --secondary: oklch(0.968 0.007 247.895);
+  --secondary-foreground: oklch(0.208 0.04 265.727);
+  --muted: oklch(0.968 0.007 247.895);
+  --muted-foreground: oklch(0.555 0.041 257.44);
+  --accent: oklch(0.968 0.007 247.895);
+  --accent-foreground: oklch(0.208 0.04 265.727);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --success: oklch(0.527 0.154 150.069);
+  --border: oklch(0.954 0.008 255.509);
+  --input: oklch(0.929 0.013 255.532);
+  --ring: oklch(0.501 0.281 263.83);
+  --chart-1: oklch(0.557 0.231 265.541);
+  --chart-2: oklch(0.778 0.123 236.829);
+  --chart-3: oklch(0.706 0.122 152.184);
+  --chart-4: oklch(0.844 0.118 79.353);
+  --chart-5: oklch(0.661 0.138 24.741);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.968 0.007 247.896);
+  --sidebar-foreground: oklch(0.372 0.044 257.287);
+  --sidebar-primary: oklch(0.501 0.281 263.83);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.929 0.013 255.508);
+  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.501 0.281 263.83);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.137 0.036 258.526);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.137 0.036 258.526);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.501 0.281 263.83);
+  --primary-foreground: oklch(0.984 0.003 247.858);
+  --secondary: oklch(0.28 0.037 259.974);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.28 0.037 259.974);
+  --muted-foreground: oklch(0.711 0.035 256.788);
+  --accent: oklch(0.28 0.037 259.974);
+  --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --success: oklch(0.792 0.209 151.711);
+  --border: oklch(0.241 0.03 260.006);
+  --input: oklch(0.28 0.037 259.974);
+  --ring: oklch(0.869 0.02 252.847);
+  --chart-1: oklch(0.557 0.231 265.541);
+  --chart-2: oklch(0.778 0.123 236.829);
+  --chart-3: oklch(0.706 0.122 152.184);
+  --chart-4: oklch(0.844 0.118 79.353);
+  --chart-5: oklch(0.661 0.138 24.741);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.869 0.022 252.894);
+  --sidebar-primary: oklch(0.501 0.281 263.83);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(0.241 0.03 260.006);
+  --sidebar-ring: oklch(0.869 0.02 252.847);
 }
 
 @layer base {
@@ -127,4 +137,15 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Latar titik-titik dekoratif dari template, memudar ke tepi. */
+@utility dot-matrix {
+  background-size: 8px 8px;
+  background-color: transparent;
+  background-image: radial-gradient(
+    color-mix(in oklch, var(--foreground) 40%, transparent) 0.5px,
+    transparent 0.5px
+  );
+  mask-image: radial-gradient(80% 70% at 50% 50%, black 0%, transparent 90%);
 }

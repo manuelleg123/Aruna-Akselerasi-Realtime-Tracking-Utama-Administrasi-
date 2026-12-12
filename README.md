@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini masih di **tahap fondasi**. Isinya kerangka proyek dan bukti bahwa setiap dependency terpasang dengan benar. Tabel database ARUNA, tema, dan fitur bisnis belum dikerjakan.
+Repositori ini masih di **tahap fondasi**. Isinya kerangka proyek dan bukti bahwa setiap dependency terpasang dengan benar. Tema dan tata letak sudah memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Tabel database ARUNA dan fitur bisnis belum dikerjakan.
 
 ## Stack
 
@@ -12,7 +12,8 @@ Repositori ini masih di **tahap fondasi**. Isinya kerangka proyek dan bukti bahw
 | Database | MySQL atau MariaDB |
 | ORM | Prisma 7 dengan adapter `@prisma/adapter-mariadb` |
 | Autentikasi | Better Auth (adapter Prisma, plugin username) |
-| Styling dan komponen | Tailwind CSS 4 dan shadcn/ui |
+| Styling dan komponen | Tailwind CSS 4 dan shadcn/ui (Base UI) |
+| Mode gelap | next-themes |
 | Form dan validasi | React Hook Form dan Zod |
 | Tabel data | TanStack Table 9 |
 | Grafik | Recharts |
@@ -79,7 +80,7 @@ Seed bisa dijalankan berulang. Data dummy diganti baru, sedangkan akun yang suda
 |---|---|---|
 | `/` | Publik | Beranda dan tautan |
 | `/login` | Publik | Login dengan username dan kata sandi |
-| `/dashboard` | Wajib login | Info pengguna dan sesi |
+| `/dashboard` | Wajib login | Dashboard bergaya template dengan data contoh. Filter rentang tanggal lewat `?dari=yyyy-MM-dd&sampai=yyyy-MM-dd` |
 | `/admin` | Wajib login, peran `admin` | Contoh pembatasan peran. Peran lain melihat "Akses ditolak" |
 | `/uji` | Wajib login | Bukti setiap dependency: data Prisma, TanStack Table (cari dan urut), form React Hook Form + Zod, grafik Recharts, dan kalkulator hari kerja date-fns |
 
@@ -126,7 +127,12 @@ src/
   lib/peran.ts       daftar peran sementara (admin, user)
   lib/hari-kerja.ts  tambah dan selisih hari kerja, daftar libur sementara
   lib/validasi/      skema Zod bersama klien dan server
-  app/uji/           halaman uji dependency
+  lib/format.ts      format angka dan persen (id-ID)
+  config/navigasi.ts menu sidebar dan syarat peran per menu
+  app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar + bilah atas)
+  app/(aplikasi)/uji/ halaman uji dependency
+  components/aplikasi/ app shell: kerangka, menu, profil pengguna
+  components/blok/   blok dashboard: metrik, grafik batang, setengah donat, progres, rentang tanggal
   components/ui/     komponen shadcn/ui
 ```
 
@@ -136,8 +142,38 @@ src/
 - **Cache Components aktif.** Bagian halaman yang membaca sesi atau database dibungkus `<Suspense>`. Dokumentasi Next.js yang sesuai versi terpasang ada di `node_modules/next/dist/docs/`.
 - **Tabel Better Auth** dibuat dengan `npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma`. Setelah itu jalankan `npm run db:migrate`.
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
+- **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`.
+- **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
 - **Daftar hari libur** di `src/lib/hari-kerja.ts` bersifat sementara dan baru berisi libur bertanggal tetap. Nanti diganti tabel hari libur di database.
 
 ## Belum dikerjakan
 
-Rancangan tabel ARUNA, tema dan identitas visual, daftar peran final, dan fitur bisnis (serah terima, pemeriksaan PPK, register, lacak SPJ, dashboard, panel admin, menu "Perlu tindakan saya"). Tabel dummy `contoh` dihapus setelah skema final siap.
+Rancangan tabel ARUNA, identitas visual resmi BPS (logo), daftar peran final, dan fitur bisnis (serah terima, pemeriksaan PPK, register, lacak SPJ, isi dashboard dengan data SPJ, panel admin, menu "Perlu tindakan saya"). Tabel dummy `contoh` dihapus setelah skema final siap.
+
+## Kredit
+
+Tema, tata letak app shell, dan gaya blok dashboard diadaptasi dari [visactor-next-template](https://github.com/mengxi-ream/visactor-next-template) (commit `036af8b`) karya MengXi. Kodenya ditulis ulang untuk Next.js 16, Tailwind CSS 4, Base UI, dan Recharts. Lisensi template:
+
+```
+MIT License
+
+Copyright (c) 2024 MengXi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

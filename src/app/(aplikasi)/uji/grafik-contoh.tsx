@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { TooltipGrafik } from "@/components/blok/tooltip-grafik";
 import type { BarisContoh } from "./tipe";
 
 /** Jumlah kegiatan dummy per minggu (minggu dimulai Senin). */
@@ -41,12 +42,8 @@ export function GrafikContoh({ data }: { data: BarisContoh[] }) {
           <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis dataKey="minggu" tickLine={false} axisLine={false} fontSize={12} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
-          <Tooltip
-            formatter={(nilai) => [nilai, "Kegiatan"]}
-            labelFormatter={(label) => `Minggu ${label}`}
-            cursor={{ fill: "var(--muted)" }}
-          />
-          <Bar dataKey="jumlah" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+          <Tooltip content={TooltipGrafik} cursor={{ fill: "var(--muted)" }} />
+          <Bar dataKey="jumlah" name="Kegiatan" fill="var(--primary)" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
