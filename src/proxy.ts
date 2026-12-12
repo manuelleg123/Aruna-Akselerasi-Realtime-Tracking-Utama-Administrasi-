@@ -18,5 +18,13 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Halaman yang wajib login.
-  matcher: ["/dashboard/:path*", "/admin/:path*", "/uji/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/register/:path*",
+    "/berkas/:path*",
+    "/serah-terima/:path*",
+    "/lacak/:path*",
+    "/admin/:path*",
+    "/uji/:path*",
+  ],
 };

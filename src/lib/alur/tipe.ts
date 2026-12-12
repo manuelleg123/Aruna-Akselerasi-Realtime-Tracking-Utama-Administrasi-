@@ -1,0 +1,148 @@
+/**
+ * Tipe data alur SPJ perjalanan dinas ARUNA.
+ *
+ * Tipe ini adalah kontrak antara tampilan dan lapisan data (`src/lib/data/`).
+ * Di tahap tampilan, datanya dummy di sisi klien; saat backend siap, isi
+ * lapisan data diganti ke Prisma dengan bentuk data yang sama.
+ */
+
+export const KODE_STATUS = [
+  "diterima",
+  "diperiksa",
+  "dikembalikan",
+  "ulang",
+  "lengkap",
+  "bayar",
+  "selesai",
+] as const;
+export type KodeStatus = (typeof KODE_STATUS)[number];
+
+/** Asal pengembalian berkas. */
+export type Tahap = "penerimaan" | "pemeriksaan";
+
+export const KODE_KELENGKAPAN = [
+  "st",
+  "spd",
+  "laporan",
+  "dokumentasi",
+  "transportasi",
+  "penginapan",
+  "riil",
+  "kuitansi",
+] as const;
+export type KodeKelengkapan = (typeof KODE_KELENGKAPAN)[number];
+
+export const KODE_PEMERIKSAAN = [
+  "ttd",
+  "visum",
+  "laporan",
+  "dokumentasi",
+  "transportasi",
+  "penginapan",
+  "riil",
+  "kuitansi",
+  "konsistensi",
+] as const;
+export type KodePemeriksaan = (typeof KODE_PEMERIKSAAN)[number];
+
+/** Kelengkapan dicek penerima saat serah terima: ada atau tidak. Tanpa catatan. */
+export type NilaiKelengkapan = "ada" | "tidak" | "na";
+/** Pemeriksaan dokumen oleh PPK: benar, sah, sesuai. */
+export type NilaiPemeriksaan = "sesuai" | "perbaikan" | "na";
+
+export type Kelengkapan = Record<KodeKelengkapan, NilaiKelengkapan | null>;
+
+export type ButirPemeriksaan = {
+  nilai: NilaiPemeriksaan | null;
+  /** Wajib diisi bila nilai "perbaikan". */
+  catatan?: string;
+  /** Catatan perbaikan dari pemeriksaan sebelumnya, setelah berkas diserahkan ulang. */
+  catatanSebelumnya?: string;
+};
+export type Pemeriksaan = Record<KodePemeriksaan, ButirPemeriksaan>;
+
+/** Butir yang menjadi alasan pengembalian, disalin ke riwayat. */
+export type ButirKembali = {
+  kode: KodeKelengkapan | KodePemeriksaan;
+  catatan: string;
+};
+
+export type EntriRiwayat = {
+  /** Waktu ISO 8601 dengan zona waktu. */
+  waktu: string;
+  jenis: KodeStatus | "catatan";
+  /** Nama pengguna yang mencatat. */
+  oleh: string;
+  /** Hanya untuk jenis "dikembalikan". */
+  tahap?: Tahap;
+  keterangan?: string;
+  /** Hanya untuk jenis "dikembalikan". */
+  butir?: ButirKembali[];
+};
+
+export type Berkas = {
+  id: string;
+  /** Nama pelaksana perjalanan dinas. */
+  pelaksana: string;
+  /** Tim pelaksana saat berkas diserahkan (tidak ikut berubah bila tim pengguna diubah). */
+  tim: string;
+  kegiatan: string;
+  nomorST: string;
+  /** Tanggal "yyyy-MM-dd". */
+  mulai: string;
+  /** Tanggal surat tugas berakhir, "yyyy-MM-dd". */
+  selesai: string;
+  tujuan: string;
+  penyerah: string;
+  penerima: string;
+  status: KodeStatus;
+  kelengkapan: Kelengkapan;
+  pemeriksaan: Pemeriksaan;
+  /** Urut dari yang paling lama. Entri pertama = serah terima pertama. */
+  riwayat: EntriRiwayat[];
+};
+
+export const ROLE = ["admin", "pengelola", "kasubbag", "kepala", "pj", "pelaksana"] as const;
+export type Role = (typeof ROLE)[number];
+/** Role yang hak akses menunya bisa diatur admin. */
+export type RoleDiatur = Exclude<Role, "admin">;
+
+export const TIM = ["Distribusi", "Sosial", "Produksi", "IPDS", "Nerwilis", "Umum"] as const;
+export type Tim = (typeof TIM)[number];
+
+export type Pengguna = {
+  id: string;
+  /** Nama lengkap dengan gelar. */
+  nama: string;
+  jabatan: string;
+  role: Role;
+  tim?: Tim;
+  /** Penunjukan sebagai PPK (hanya pengelola keuangan, hanya satu pengguna). */
+  ppk?: boolean;
+  /** Penunjukan sebagai Bendahara (hanya pengelola keuangan, hanya satu pengguna). */
+  bendahara?: boolean;
+};
+
+/** Pegawai yang belum punya akun tetapi bisa menjadi pelaksana. */
+export type Pegawai = { nama: string; tim: Tim };
+
+export const MENU_DIATUR = ["dashboard", "register", "serah-terima", "lacak"] as const;
+export type KunciMenu = (typeof MENU_DIATUR)[number] | "admin";
+
+export type HakAkses = Record<RoleDiatur, KunciMenu[]>;
+
+/** Seluruh data aplikasi di tahap tampilan. */
+export type DataAruna = {
+  berkas: Berkas[];
+  pengguna: Pengguna[];
+  pegawai: Pegawai[];
+  hakAkses: HakAkses;
+  /** Daftar kegiatan yang bisa dipilih di serah terima. */
+  kegiatan: string[];
+  /** Daftar distrik tujuan. */
+  distrik: string[];
+  /** Nomor urut berkas berikutnya. */
+  urutBerkas: number;
+  /** Nomor urut pengguna baru berikutnya. */
+  urutPengguna: number;
+};
