@@ -1,7 +1,8 @@
 import { Suspense } from "react";
-import { DaftarMenu } from "@/components/aplikasi/daftar-menu";
 import { KerangkaAplikasi } from "@/components/aplikasi/kerangka-aplikasi";
+import { PenyediaDataAruna } from "@/components/aplikasi/penyedia-data";
 import { ProfilMemuat, ProfilPengguna } from "@/components/aplikasi/profil-pengguna";
+import { Toaster } from "@/components/ui/sonner";
 import { labelPeran } from "@/lib/peran";
 import { ambilSesi } from "@/lib/sesi";
 
@@ -9,26 +10,28 @@ import { ambilSesi } from "@/lib/sesi";
  * Layout semua halaman yang wajib login.
  *
  * Layout ini hanya MENAMPILKAN data sesi. Layout tidak dirender ulang saat
- * berpindah halaman, jadi pengecekan login dan peran tetap dilakukan di setiap
- * halaman lewat `wajibLogin` / `punyaPeran` (lihat src/lib/sesi.ts).
- * Halaman baru di sini juga perlu ditambahkan ke `matcher` di src/proxy.ts.
+ * berpindah halaman, jadi pengecekan login tetap dilakukan di setiap halaman
+ * lewat `wajibLogin` (lihat src/lib/sesi.ts), dan pengecekan hak menu lewat
+ * `WajibAkses`. Halaman baru di sini juga perlu ditambahkan ke `matcher`
+ * di src/proxy.ts.
+ *
+ * Tahap tampilan: role untuk tampilan diambil dari pratinjau role (data
+ * dummy di PenyediaDataAruna), bukan dari peran Better Auth.
  */
 export default function LayoutAplikasi({ children }: LayoutProps<"/">) {
   return (
-    <KerangkaAplikasi
-      profil={
-        <Suspense fallback={<ProfilMemuat />}>
-          <ProfilSesi />
-        </Suspense>
-      }
-      menu={
-        <Suspense fallback={<DaftarMenu peran={null} />}>
-          <MenuSesi />
-        </Suspense>
-      }
-    >
-      {children}
-    </KerangkaAplikasi>
+    <PenyediaDataAruna>
+      <KerangkaAplikasi
+        profil={
+          <Suspense fallback={<ProfilMemuat />}>
+            <ProfilSesi />
+          </Suspense>
+        }
+      >
+        {children}
+      </KerangkaAplikasi>
+      <Toaster position="bottom-center" />
+    </PenyediaDataAruna>
   );
 }
 
@@ -43,9 +46,4 @@ async function ProfilSesi() {
       labelPeran={labelPeran(sesi.user.role)}
     />
   );
-}
-
-async function MenuSesi() {
-  const sesi = await ambilSesi();
-  return <DaftarMenu peran={sesi?.user.role ?? null} />;
 }

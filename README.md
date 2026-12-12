@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini masih di **tahap fondasi**. Isinya kerangka proyek dan bukti bahwa setiap dependency terpasang dengan benar. Tema dan tata letak sudah memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Tabel database ARUNA dan fitur bisnis belum dikerjakan.
+Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (dashboard, register, detail berkas, serah terima, lacak SPJ, kelola pengguna) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -74,15 +74,24 @@ Dibuat oleh `npm run db:seed`. Hanya untuk pengembangan.
 
 Seed bisa dijalankan berulang. Data dummy diganti baru, sedangkan akun yang sudah ada dilewati.
 
+Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Admin, Harry, Wahyu, Ikhsan, Dewi, Cynthia, Cahyani, Adi, Ailsa). Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Dewi (Kasubbag Umum). Data dummy dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
+
 ## Halaman
 
 | Path | Akses | Isi |
 |---|---|---|
 | `/` | Publik | Beranda dan tautan |
 | `/login` | Publik | Login dengan username dan kata sandi |
-| `/dashboard` | Wajib login | Dashboard bergaya template dengan data contoh. Filter rentang tanggal lewat `?dari=yyyy-MM-dd&sampai=yyyy-MM-dd` |
-| `/admin` | Wajib login, peran `admin` | Contoh pembatasan peran. Peran lain melihat "Akses ditolak" |
-| `/uji` | Wajib login | Bukti setiap dependency: data Prisma, TanStack Table (cari dan urut), form React Hook Form + Zod, grafik Recharts, dan kalkulator hari kerja date-fns |
+| `/dashboard` | Menu Dashboard | Kesimpulan, 4 KPI, perlu perhatian, berkas per status, kekurangan tersering, progres per kegiatan |
+| `/register` | Menu Register | Tabel berkas dengan cari, filter status dan kegiatan, dan "hanya yang melewati batas". Kartu di ponsel |
+| `/berkas/[id]` | Menu Register | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist PPK dan kelengkapan, catatan pengendalian, riwayat |
+| `/serah-terima/baru` | Menu Serah terima | Form serah terima, hitung batas pemasukan dan kepatuhan, checklist kelengkapan |
+| `/lacak` | Semua role | Kartu SPJ menurut role (pelaksana, PJ kegiatan, role lain) |
+| `/admin/pengguna` | Administrator | Tambah pengguna, penunjukan PPK dan Bendahara, daftar pengguna, matriks hak akses menu |
+| `/admin` | | Dialihkan ke `/admin/pengguna` |
+| `/uji` | Administrator | Bukti setiap dependency. Dihapus di issue backend |
+
+Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak".
 
 Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin. Untuk sekarang caranya lewat seed.
 
@@ -94,7 +103,7 @@ Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin
 | `npm run build` lalu `npm start` | Build dan jalankan versi produksi |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Pemeriksaan tipe TypeScript |
-| `npm test` | Unit test (fungsi hari kerja) |
+| `npm test` | Unit test (hari kerja, helper alur, aksi) |
 | `npm run db:migrate` | Buat dan terapkan migrasi (pengembangan) |
 | `npm run db:deploy` | Terapkan migrasi yang ada (produksi) |
 | `npm run db:seed` | Isi data dummy dan akun uji |
@@ -126,13 +135,17 @@ src/
   lib/sesi.ts        pengecekan sesi dan peran di server
   lib/peran.ts       daftar peran sementara (admin, user)
   lib/hari-kerja.ts  tambah dan selisih hari kerja, daftar libur sementara
-  lib/validasi/      skema Zod bersama klien dan server
-  lib/format.ts      format angka dan persen (id-ID)
-  config/navigasi.ts menu sidebar dan syarat peran per menu
+  lib/alur/          tipe data (kontrak backend) dan helper alur murni: status, checklist,
+                     waktu, perlu perhatian, aksi yang boleh, hak akses, KPI, lacak
+  lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah)
+  lib/validasi/      skema Zod bersama form dan aksi
+  lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
+  config/navigasi.ts menu sidebar dan judul halaman
   app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar + bilah atas)
   app/(aplikasi)/uji/ halaman uji dependency
-  components/aplikasi/ app shell: kerangka, menu, profil pengguna
-  components/blok/   blok dashboard: metrik, grafik batang, setengah donat, progres, rentang tanggal
+  components/aplikasi/ app shell, penyedia data dummy, pratinjau role, penjaga akses
+  components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
+  components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
   components/ui/     komponen shadcn/ui
 ```
 
@@ -144,11 +157,14 @@ src/
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
 - **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
+- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (PPK, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
+- **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
+- **Warna status** lewat token `--status-<kode>` dan `--status-<kode>-latar` di `globals.css`, dipakai `LencanaStatus` dan grafik berkas per status.
 - **Daftar hari libur** di `src/lib/hari-kerja.ts` bersifat sementara dan baru berisi libur bertanggal tetap. Nanti diganti tabel hari libur di database.
 
 ## Belum dikerjakan
 
-Rancangan tabel ARUNA, identitas visual resmi BPS (logo), daftar peran final, dan fitur bisnis (serah terima, pemeriksaan PPK, register, lacak SPJ, isi dashboard dengan data SPJ, panel admin, menu "Perlu tindakan saya"). Tabel dummy `contoh` dihapus setelah skema final siap.
+Backend: skema Prisma dan migrasi, peran dan akun Better Auth dari Kelola pengguna, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

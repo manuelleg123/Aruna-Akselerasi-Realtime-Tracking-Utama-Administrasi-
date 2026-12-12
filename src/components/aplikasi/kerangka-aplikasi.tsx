@@ -1,14 +1,15 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useState } from "react";
+import { createContext, Suspense, useContext, useState } from "react";
 import { cn } from "cn";
 import { TombolTema } from "@/components/tombol-tema";
 import { Button } from "@/components/ui/button";
 import { Wadah } from "@/components/wadah";
-import { judulUntuk } from "@/config/navigasi";
+import { DaftarMenu } from "./daftar-menu";
 import { IdentitasAplikasi } from "./identitas-aplikasi";
+import { PemilihPratinjau } from "./pemilih-pratinjau";
+import { JudulHalaman } from "./penanda-aktif";
 
 const KonteksKerangka = createContext<{ tutupSidebar: () => void }>({
   tutupSidebar: () => {},
@@ -21,16 +22,14 @@ export function useKerangka() {
 
 /**
  * App shell untuk halaman yang wajib login: sidebar kiri dan bilah atas.
- * Bagian yang membaca sesi (profil dan menu) dikirim dari layout server
- * sebagai slot, masing-masing di dalam <Suspense>.
+ * Profil (membaca sesi) dikirim dari layout server sebagai slot di dalam
+ * <Suspense>. Menu dibentuk dari hak akses pengguna yang sedang dipakai.
  */
 export function KerangkaAplikasi({
   profil,
-  menu,
   children,
 }: {
   profil: React.ReactNode;
-  menu: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [terbuka, setTerbuka] = useState(false);
@@ -59,7 +58,9 @@ export function KerangkaAplikasi({
           <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-2">
             {profil}
           </div>
-          <div className="flex-1 overflow-y-auto">{menu}</div>
+          <div className="flex-1 overflow-y-auto">
+            <DaftarMenu />
+          </div>
           <IdentitasAplikasi />
         </aside>
 
@@ -73,8 +74,6 @@ export function KerangkaAplikasi({
 }
 
 function BilahAtas({ terbuka, onToggle }: { terbuka: boolean; onToggle: () => void }) {
-  const pathname = usePathname();
-
   return (
     <header className="border-b border-border">
       <Wadah className="flex h-16 items-center justify-between gap-4">
@@ -90,9 +89,16 @@ function BilahAtas({ terbuka, onToggle }: { terbuka: boolean; onToggle: () => vo
             {terbuka ? <X /> : <Menu />}
             <span className="sr-only">{terbuka ? "Tutup menu" : "Buka menu"}</span>
           </Button>
-          <h1 className="truncate text-2xl font-medium">{judulUntuk(pathname)}</h1>
+          <h1 className="truncate text-2xl font-medium">
+            <Suspense fallback={null}>
+              <JudulHalaman />
+            </Suspense>
+          </h1>
         </div>
-        <TombolTema />
+        <div className="flex shrink-0 items-center gap-2">
+          <PemilihPratinjau />
+          <TombolTema />
+        </div>
       </Wadah>
     </header>
   );
