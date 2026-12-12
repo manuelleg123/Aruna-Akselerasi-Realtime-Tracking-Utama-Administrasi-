@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (dashboard, register, detail berkas, serah terima, lacak SPJ, kelola pengguna) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: prototype ARUNA v2 (issue #5).
+Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -83,13 +83,13 @@ Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau
 | `/` | Publik | Beranda dan tautan |
 | `/login` | Publik | Login dengan username dan kata sandi |
 | `/dashboard` | Menu Dashboard | Kesimpulan, 4 KPI, perlu perhatian, berkas per status, kekurangan tersering, progres per kegiatan |
-| `/register` | Menu Register | Tabel berkas dengan cari, filter status dan kegiatan, dan "hanya yang melewati batas". Kartu di ponsel |
-| `/berkas/[id]` | Menu Register | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist PPK dan kelengkapan, catatan pengendalian, riwayat |
-| `/serah-terima/baru` | Menu Serah terima | Form serah terima, hitung batas pemasukan dan kepatuhan, checklist kelengkapan |
+| `/register` | Menu Daftar Pengajuan Berkas | Tabel berkas dengan cari, filter status dan kegiatan, dan "hanya yang melewati batas". Kartu di ponsel |
+| `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist PPK dan kelengkapan, catatan pengendalian, riwayat |
+| `/serah-terima/baru` | Menu Serah Terima | Form serah terima, hitung batas pemasukan dan kepatuhan, checklist kelengkapan |
 | `/lacak` | Semua role | Kartu SPJ menurut role (pelaksana, PJ kegiatan, role lain) |
-| `/admin/pengguna` | Administrator | Tambah pengguna, penunjukan PPK dan Bendahara, daftar pengguna, matriks hak akses menu |
+| `/admin/pengguna` | Administrator (Panel Admin) | Tambah pengguna, penunjukan PPK dan Bendahara, daftar pengguna, matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
-| `/uji` | Administrator | Bukti setiap dependency. Dihapus di issue backend |
+| `/uji` | Administrator | Bukti setiap dependency. Tidak ada di sidebar, hanya lewat URL. Dihapus di issue backend |
 
 Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak".
 
@@ -140,13 +140,16 @@ src/
   lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
-  config/navigasi.ts menu sidebar dan judul halaman
-  app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar + bilah atas)
+  config/navigasi.ts kelompok dan urutan menu sidebar, judul halaman
+  app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar, bilah atas, footer)
+  app/icon.png       favicon (ikon ARUNA)
   app/(aplikasi)/uji/ halaman uji dependency
-  components/aplikasi/ app shell, penyedia data dummy, pratinjau role, penjaga akses
+  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data dummy,
+                     pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
   components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
   components/ui/     komponen shadcn/ui
+public/brand/        logo ARUNA berwarna (mode terang) dan putih (mode gelap)
 ```
 
 ## Catatan teknis
@@ -155,7 +158,8 @@ src/
 - **Cache Components aktif.** Bagian halaman yang membaca sesi atau database dibungkus `<Suspense>`. Dokumentasi Next.js yang sesuai versi terpasang ada di `node_modules/next/dist/docs/`.
 - **Tabel Better Auth** dibuat dengan `npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma`. Setelah itu jalankan `npm run db:migrate`.
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
-- **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`.
+- **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`. Menu sidebar dibagi dalam kelompok (`KELOMPOK_MENU`) dengan urutan tetap; garis pemisah hanya muncul di antara kelompok yang berisi.
+- **Logo.** Logo ARUNA di `public/brand/` dipotong dari aset Kasubbag Umum dan diperkecil ke lebar 400px (di bawah 15 KB). Bila logo berganti, siapkan ulang dengan ukuran serupa; favicon ada di `src/app/icon.png` (192px).
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
 - **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (PPK, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
@@ -164,7 +168,7 @@ src/
 
 ## Belum dikerjakan
 
-Backend: skema Prisma dan migrasi, peran dan akun Better Auth dari Kelola pengguna, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend: skema Prisma dan migrasi, peran dan akun Better Auth dari Panel Admin, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

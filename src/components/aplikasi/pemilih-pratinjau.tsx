@@ -18,13 +18,13 @@ export function PemilihPratinjau() {
 
   return (
     <label className="flex items-center gap-2 text-xs text-muted-foreground">
-      <Eye className="size-4 shrink-0" aria-hidden />
+      <Eye className="hidden size-4 shrink-0 sm:block" aria-hidden />
       <span className="hidden lg:inline">Pratinjau role</span>
       <span className="sr-only lg:hidden">Pratinjau sebagai pengguna</span>
       <NativeSelect
         value={pengguna.id}
         onChange={(e) => pilihPengguna(e.target.value)}
-        className="w-36 sm:w-64"
+        className="w-28 sm:w-64"
       >
         {ROLE.map((role) => {
           const daftar = data.pengguna.filter((u) => u.role === role);
