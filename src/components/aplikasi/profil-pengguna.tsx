@@ -20,7 +20,10 @@ function inisial(nama: string): string {
   return (kata.length > 1 ? kata[0][0] + kata[1][0] : (kata[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 
-/** Profil di atas sidebar, dengan menu berisi tombol keluar. */
+/**
+ * Profil di kanan atas bilah atas, dengan menu berisi tombol keluar. Di layar
+ * ponsel hanya avatar; nama dan role tampil di dalam menunya.
+ */
 export function ProfilPengguna({
   nama,
   username,
@@ -42,25 +45,28 @@ export function ProfilPengguna({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:bg-sidebar-accent">
-        <span className="flex min-w-0 items-center gap-2">
-          <Avatar className="size-9">
-            <AvatarFallback className="bg-primary text-xs text-primary-foreground">
-              {inisial(nama)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium text-sidebar-accent-foreground">
-              {nama}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">{labelPeran}</span>
-          </span>
+      <DropdownMenuTrigger
+        aria-label={`Profil ${nama}`}
+        className="flex items-center gap-2 rounded-md p-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:pr-2"
+      >
+        <Avatar className="size-9">
+          <AvatarFallback className="bg-primary text-xs text-primary-foreground">
+            {inisial(nama)}
+          </AvatarFallback>
+        </Avatar>
+        <span className="hidden max-w-40 min-w-0 flex-col sm:flex">
+          <span className="truncate text-sm font-medium">{nama}</span>
+          <span className="truncate text-xs text-muted-foreground">{labelPeran}</span>
         </span>
-        <ChevronDown className="size-4 shrink-0" />
+        <ChevronDown className="hidden size-4 shrink-0 sm:block" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-52">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Masuk sebagai @{username}</DropdownMenuLabel>
+          <DropdownMenuLabel className="flex flex-col gap-0.5">
+            <span className="truncate font-medium text-foreground sm:hidden">{nama}</span>
+            <span className="truncate sm:hidden">{labelPeran}</span>
+            <span className="truncate">Masuk sebagai @{username}</span>
+          </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={sedangKeluar} onClick={keluar}>
@@ -72,14 +78,14 @@ export function ProfilPengguna({
   );
 }
 
-/** Pengganti profil selama sesi dibaca, dengan tinggi yang sama agar tidak bergeser. */
+/** Pengganti profil selama sesi dibaca, dengan ukuran yang sama agar tidak bergeser. */
 export function ProfilMemuat() {
   return (
-    <div className="flex w-full items-center gap-2 px-2 py-1" aria-label="Memuat profil">
-      <div className="size-9 animate-pulse rounded-full bg-sidebar-accent" />
-      <div className="flex flex-1 flex-col gap-1.5">
-        <div className="h-3 w-24 animate-pulse rounded bg-sidebar-accent" />
-        <div className="h-2.5 w-14 animate-pulse rounded bg-sidebar-accent" />
+    <div className="flex items-center gap-2 p-1 sm:pr-2" aria-label="Memuat profil">
+      <div className="size-9 animate-pulse rounded-full bg-muted" />
+      <div className="hidden w-24 flex-col gap-1.5 sm:flex">
+        <div className="h-3 w-24 animate-pulse rounded bg-muted" />
+        <div className="h-2.5 w-14 animate-pulse rounded bg-muted" />
       </div>
     </div>
   );

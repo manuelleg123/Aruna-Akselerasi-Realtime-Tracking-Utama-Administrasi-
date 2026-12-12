@@ -141,7 +141,7 @@ describe("alur berkas dari serah terima sampai selesai", () => {
     });
   });
 
-  it("serah terima butuh menu Serah terima", () => {
+  it("serah terima butuh menu Serah Terima", () => {
     const data = buatDataAwal();
     expect(
       ditolak(data, "cynthia", {
@@ -149,7 +149,7 @@ describe("alur berkas dari serah terima sampai selesai", () => {
         hasil: "terima",
         input: inputSerahTerima(pengguna(data, "adi").nama),
       }),
-    ).toMatch(/Serah terima/);
+    ).toMatch(/Serah Terima/);
   });
 
   it("catatan pengendalian hanya untuk Kasubbag", () => {

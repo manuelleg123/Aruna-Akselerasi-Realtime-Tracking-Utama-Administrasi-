@@ -12,6 +12,7 @@ import { Linimasa } from "@/components/alur/linimasa";
 import { Button } from "@/components/ui/button";
 import { Wadah } from "@/components/wadah";
 import { panelAksi } from "@/lib/alur/aksi";
+import { LABEL_MENU } from "@/lib/alur/akses";
 import { ambilDetailBerkas } from "@/lib/data/kueri";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 import { CatatanPengendalian } from "./catatan-pengendalian";
@@ -39,7 +40,7 @@ export function TampilanDetail({ id }: { id: string }) {
       nativeButton={false}
     >
       <ArrowLeft />
-      Register berkas
+      {LABEL_MENU.register}
     </Button>
   );
 

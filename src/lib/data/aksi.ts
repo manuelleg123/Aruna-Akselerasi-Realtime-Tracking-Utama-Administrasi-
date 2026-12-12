@@ -98,7 +98,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
   switch (aksi.jenis) {
     case "serahTerima": {
       if (!bolehBuka(oleh.role, data.hakAkses, "serah-terima")) {
-        return gagal("Anda tidak punya akses ke menu Serah terima.");
+        return gagal(`Anda tidak punya akses ke menu ${LABEL_MENU["serah-terima"]}.`);
       }
       const cek = skemaSerahTerima.safeParse(aksi.input);
       if (!cek.success) return gagal(cek.error.issues[0]?.message ?? "Data belum lengkap.");
@@ -386,7 +386,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     case "ubahAkses": {
       if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa mengubah hak akses.");
       if (aksi.menu === MENU_TERKUNCI) return gagal("Lacak SPJ selalu terbuka untuk semua role.");
-      if (aksi.menu === "admin") return gagal("Menu Kelola pengguna hanya untuk Administrator.");
+      if (aksi.menu === "admin") return gagal(`Menu ${LABEL_MENU.admin} hanya untuk Administrator.`);
       const lama = data.hakAkses[aksi.role];
       const baru = aksi.boleh
         ? [...new Set([...lama, aksi.menu])]

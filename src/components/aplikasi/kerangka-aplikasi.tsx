@@ -7,9 +7,11 @@ import { TombolTema } from "@/components/tombol-tema";
 import { Button } from "@/components/ui/button";
 import { Wadah } from "@/components/wadah";
 import { DaftarMenu } from "./daftar-menu";
-import { IdentitasAplikasi } from "./identitas-aplikasi";
+import { FooterAplikasi } from "./footer-aplikasi";
+import { LogoAruna } from "./logo-aruna";
 import { PemilihPratinjau } from "./pemilih-pratinjau";
 import { JudulHalaman } from "./penanda-aktif";
+import { PoweredByVisActor } from "./powered-by-visactor";
 
 const KonteksKerangka = createContext<{ tutupSidebar: () => void }>({
   tutupSidebar: () => {},
@@ -21,7 +23,8 @@ export function useKerangka() {
 }
 
 /**
- * App shell untuk halaman yang wajib login: sidebar kiri dan bilah atas.
+ * App shell untuk halaman yang wajib login: sidebar kiri (logo, menu, blok
+ * VisActor), bilah atas (judul, pratinjau role, tema, profil), dan footer.
  * Profil (membaca sesi) dikirim dari layout server sebagai slot di dalam
  * <Suspense>. Menu dibentuk dari hak akses pengguna yang sedang dipakai.
  */
@@ -55,28 +58,41 @@ export function KerangkaAplikasi({
             terbuka ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-2">
-            {profil}
+          <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-4">
+            <LogoAruna onClick={tutupSidebar} />
           </div>
           <div className="flex-1 overflow-y-auto">
             <DaftarMenu />
           </div>
-          <IdentitasAplikasi />
+          <PoweredByVisActor />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <BilahAtas terbuka={terbuka} onToggle={() => setTerbuka((t) => !t)} />
+          <BilahAtas
+            terbuka={terbuka}
+            onToggle={() => setTerbuka((t) => !t)}
+            profil={profil}
+          />
           <main className="flex-1">{children}</main>
+          <FooterAplikasi />
         </div>
       </div>
     </KonteksKerangka>
   );
 }
 
-function BilahAtas({ terbuka, onToggle }: { terbuka: boolean; onToggle: () => void }) {
+function BilahAtas({
+  terbuka,
+  onToggle,
+  profil,
+}: {
+  terbuka: boolean;
+  onToggle: () => void;
+  profil: React.ReactNode;
+}) {
   return (
     <header className="border-b border-border">
-      <Wadah className="flex h-16 items-center justify-between gap-4">
+      <Wadah className="flex h-16 items-center justify-between gap-2 sm:gap-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
@@ -89,15 +105,16 @@ function BilahAtas({ terbuka, onToggle }: { terbuka: boolean; onToggle: () => vo
             {terbuka ? <X /> : <Menu />}
             <span className="sr-only">{terbuka ? "Tutup menu" : "Buka menu"}</span>
           </Button>
-          <h1 className="truncate text-2xl font-medium">
+          <h1 className="truncate text-lg font-medium sm:text-2xl">
             <Suspense fallback={null}>
               <JudulHalaman />
             </Suspense>
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <PemilihPratinjau />
           <TombolTema />
+          {profil}
         </div>
       </Wadah>
     </header>

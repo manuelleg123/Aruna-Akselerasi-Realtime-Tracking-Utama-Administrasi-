@@ -11,10 +11,10 @@ export const LABEL_ROLE: Record<Role, string> = {
 
 export const LABEL_MENU: Record<KunciMenu, string> = {
   dashboard: "Dashboard",
-  register: "Register berkas",
-  "serah-terima": "Serah terima",
+  register: "Daftar Pengajuan Berkas",
+  "serah-terima": "Serah Terima",
   lacak: "Lacak SPJ",
-  admin: "Kelola pengguna",
+  admin: "Panel Admin",
 };
 
 /** Menu Administrator: tetap, tidak bisa diubah. */
