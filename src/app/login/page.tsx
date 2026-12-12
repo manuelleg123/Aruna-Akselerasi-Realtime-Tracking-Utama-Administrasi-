@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LatarPublik } from "@/components/latar-publik";
 import {
   Card,
   CardContent,
@@ -10,7 +11,7 @@ import { FormLogin } from "./form-login";
 
 export default function HalamanLogin() {
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
+    <LatarPublik>
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">Masuk ke ARUNA</CardTitle>
@@ -25,6 +26,6 @@ export default function HalamanLogin() {
           </Suspense>
         </CardContent>
       </Card>
-    </main>
+    </LatarPublik>
   );
 }

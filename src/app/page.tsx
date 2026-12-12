@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LatarPublik } from "@/components/latar-publik";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -17,10 +18,10 @@ const TAUTAN = [
 
 export default function Beranda() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 p-6">
-      <Card>
+    <LatarPublik>
+      <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="text-2xl">ARUNA</CardTitle>
+          <CardTitle className="text-xl">Selamat datang</CardTitle>
           <CardDescription>
             Akselerasi Realtime dan Tracking Utama Administrasi, BPS Kabupaten
             Sorong Selatan. Tahap fondasi: uji konfigurasi dependency.
@@ -39,6 +40,6 @@ export default function Beranda() {
           </ul>
         </CardContent>
       </Card>
-    </main>
+    </LatarPublik>
   );
 }

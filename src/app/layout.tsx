@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Gabarito, Geist_Mono } from "next/font/google";
+import { PenyediaTema } from "@/components/penyedia-tema";
 import "./globals.css";
 
-const geistSans = Geist({
+// Font utama mengikuti template VisActor.
+const gabarito = Gabarito({
   variable: "--font-sans",
   subsets: ["latin"],
 });
@@ -20,12 +22,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // suppressHydrationWarning: next-themes menambah kelas tema di <html> sebelum React hydrate.
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${gabarito.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col bg-muted/30 font-sans">
-        {children}
+      <body className="flex min-h-full flex-col bg-background font-sans">
+        <PenyediaTema>{children}</PenyediaTema>
       </body>
     </html>
   );
