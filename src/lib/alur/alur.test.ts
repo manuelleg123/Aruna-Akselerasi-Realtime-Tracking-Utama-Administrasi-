@@ -113,7 +113,8 @@ describe("aksi yang boleh", () => {
   });
 
   it("Pimpinan, PJ, pelaksana, dan admin hanya melihat", () => {
-    for (const id of ["cynthia", "cahyani", "adi", "admin"]) {
+    // Ailsa: pelaksana yang ditunjuk Administrator; menjadi admin tidak menambah tombol.
+    for (const id of ["cynthia", "cahyani", "adi", "ailsa"]) {
       for (const b of [diterima, bayar, kembali]) {
         const p = panelAksi(pengguna(id), b);
         expect(p.tombol).toEqual([]);
@@ -142,13 +143,34 @@ describe("aksi yang boleh", () => {
 
 describe("hak akses menu", () => {
   it("menu bawaan per role", () => {
-    expect(menuDiizinkan("admin", HAK_AKSES_BAWAAN)).toEqual(["admin", "dashboard", "register", "lacak"]);
-    expect(menuDiizinkan("kepala", HAK_AKSES_BAWAAN)).toEqual(["dashboard", "register", "lacak"]);
-    expect(menuDiizinkan("pj", HAK_AKSES_BAWAAN)).toEqual(["lacak"]);
+    expect(menuDiizinkan({ role: "kepala" }, HAK_AKSES_BAWAAN)).toEqual([
+      "dashboard",
+      "register",
+      "lacak",
+    ]);
+    expect(menuDiizinkan({ role: "pj" }, HAK_AKSES_BAWAAN)).toEqual(["lacak"]);
+  });
+
+  it("Administrator: menu role asal ditambah menu Administrator", () => {
+    expect(menuDiizinkan({ role: "pelaksana", admin: true }, HAK_AKSES_BAWAAN)).toEqual([
+      "dashboard",
+      "register",
+      "lacak",
+      "admin",
+    ]);
+    expect(menuDiizinkan({ role: "pengelola", admin: true }, HAK_AKSES_BAWAAN)).toEqual([
+      "dashboard",
+      "register",
+      "serah-terima",
+      "lacak",
+      "admin",
+    ]);
   });
 
   it("Lacak SPJ tetap terbuka walaupun tidak tercentang", () => {
-    expect(menuDiizinkan("pelaksana", { ...HAK_AKSES_BAWAAN, pelaksana: [] })).toEqual(["lacak"]);
+    expect(menuDiizinkan({ role: "pelaksana" }, { ...HAK_AKSES_BAWAAN, pelaksana: [] })).toEqual([
+      "lacak",
+    ]);
   });
 });
 

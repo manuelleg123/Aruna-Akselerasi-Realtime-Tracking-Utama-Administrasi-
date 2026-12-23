@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LABEL_ROLE } from "@/lib/alur/akses";
+import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
 import { ROLE, TIM, type Pengguna, type Role, type Tim } from "@/lib/alur/tipe";
 
 const features = tableFeatures({});
@@ -19,7 +19,6 @@ const kolom = createColumnHelper<typeof features, Pengguna>();
 
 function SelTim({ u }: { u: Pengguna }) {
   const { data, kirim } = useDataAruna();
-  if (u.role === "admin") return <span className="text-muted-foreground">–</span>;
   const tim = u.tim ?? data.pegawai.find((p) => p.nama === u.nama)?.tim ?? "";
   return (
     <NativeSelect
@@ -74,6 +73,9 @@ const columns = kolom.columns([
         {u.ppk && <div className="text-xs text-muted-foreground">Ditunjuk sebagai PPK</div>}
         {u.bendahara && (
           <div className="text-xs text-muted-foreground">Ditunjuk sebagai Bendahara</div>
+        )}
+        {u.admin && (
+          <div className="text-xs text-muted-foreground">Ditunjuk sebagai {LABEL_ADMIN}</div>
         )}
       </>
     ),

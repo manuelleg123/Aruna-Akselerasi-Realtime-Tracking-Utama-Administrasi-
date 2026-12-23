@@ -1,7 +1,6 @@
-import { MENU_DIATUR, type HakAkses, type KunciMenu, type Role } from "./tipe";
+import { MENU_DIATUR, type HakAkses, type KunciMenu, type Pengguna, type Role } from "./tipe";
 
 export const LABEL_ROLE: Record<Role, string> = {
-  admin: "Administrator",
   pengelola: "Pengelola keuangan",
   kasubbag: "Pejabat pengawas",
   kepala: "Pimpinan",
@@ -17,7 +16,13 @@ export const LABEL_MENU: Record<KunciMenu, string> = {
   admin: "Panel Admin",
 };
 
-/** Menu Administrator: tetap, tidak bisa diubah. */
+/** Label penunjukan Administrator (bukan role). */
+export const LABEL_ADMIN = "Administrator";
+
+/** Paling banyak dua pegawai yang ditunjuk sebagai Administrator. */
+export const BATAS_ADMIN = 2;
+
+/** Menu tambahan untuk Administrator, di atas menu role asal. Tetap, tidak bisa diubah. */
 export const MENU_ADMIN: readonly KunciMenu[] = ["admin", "dashboard", "register", "lacak"];
 
 /** Lacak SPJ selalu terbuka: setiap pegawai bisa menjadi pelaksana perjalanan dinas. */
@@ -31,12 +36,21 @@ export const HAK_AKSES_BAWAAN: HakAkses = {
   pelaksana: ["lacak"],
 };
 
-/** Menu yang boleh dibuka sebuah role, dalam urutan tampil di sidebar. */
-export function menuDiizinkan(role: Role, hakAkses: HakAkses): KunciMenu[] {
-  if (role === "admin") return [...MENU_ADMIN];
-  return MENU_DIATUR.filter((m) => m === MENU_TERKUNCI || hakAkses[role].includes(m));
+type PemegangAkses = Pick<Pengguna, "role" | "admin">;
+
+/**
+ * Menu yang boleh dibuka seorang pengguna: menu role-nya dari matriks hak
+ * akses, ditambah menu Administrator bila ia ditunjuk sebagai admin. Urutan
+ * tampil di sidebar diatur `KELOMPOK_MENU` (src/config/navigasi.ts).
+ */
+export function menuDiizinkan(pengguna: PemegangAkses, hakAkses: HakAkses): KunciMenu[] {
+  const dariRole = MENU_DIATUR.filter(
+    (m) => m === MENU_TERKUNCI || hakAkses[pengguna.role].includes(m),
+  );
+  if (!pengguna.admin) return dariRole;
+  return [...MENU_DIATUR.filter((m) => dariRole.includes(m) || MENU_ADMIN.includes(m)), "admin"];
 }
 
-export function bolehBuka(role: Role, hakAkses: HakAkses, menu: KunciMenu): boolean {
-  return menuDiizinkan(role, hakAkses).includes(menu);
+export function bolehBuka(pengguna: PemegangAkses, hakAkses: HakAkses, menu: KunciMenu): boolean {
+  return menuDiizinkan(pengguna, hakAkses).includes(menu);
 }

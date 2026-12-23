@@ -51,7 +51,6 @@ export const DISTRIK_CONTOH = [
 ];
 
 const PENGGUNA_CONTOH: Pengguna[] = [
-  { id: "admin", nama: "Administrator ARUNA", jabatan: "Admin aplikasi", role: "admin" },
   { id: "harry", nama: "Harry Setiawan, SE", jabatan: "PK APBN & PPSPM", role: "pengelola", tim: "Umum" },
   {
     id: "wahyu",
@@ -85,6 +84,8 @@ const PENGGUNA_CONTOH: Pengguna[] = [
     jabatan: "Pelaksana, Tim Sosial",
     role: "pelaksana",
     tim: "Sosial",
+    // Admin awal: ditunjuk dari pegawai, tetap pelaksana di Tim Sosial.
+    admin: true,
   },
 ];
 
@@ -297,5 +298,5 @@ export function buatDataAwal(): DataAruna {
   };
 }
 
-/** Pengguna yang dipakai pratinjau role bila belum memilih. */
-export const PENGGUNA_PRATINJAU_AWAL = "dewi";
+/** Pengguna yang dipakai pratinjau role bila belum memilih: admin awal. */
+export const PENGGUNA_PRATINJAU_AWAL = "ailsa";

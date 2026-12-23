@@ -18,6 +18,27 @@ export const metadata: Metadata = {
   title: "ARUNA",
   description:
     "Akselerasi Realtime dan Tracking Utama Administrasi, BPS Kabupaten Sorong Selatan",
+  // Favicon mengikuti tema peramban/perangkat, bukan tombol tema aplikasi.
+  // public/favicon.ico (16, 32, 48) cadangan untuk peramban lama.
+  icons: {
+    icon: [
+      {
+        url: "/brand/favicon-terang.png",
+        type: "image/png",
+        sizes: "48x48",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/brand/favicon-gelap.png",
+        type: "image/png",
+        sizes: "48x48",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    // Dari src/app/apple-icon.png. Ditulis di sini karena `icons` di atas
+    // menggantikan tautan ikon yang dibuat otomatis dari file.
+    apple: { url: "/apple-icon.png", type: "image/png", sizes: "180x180" },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

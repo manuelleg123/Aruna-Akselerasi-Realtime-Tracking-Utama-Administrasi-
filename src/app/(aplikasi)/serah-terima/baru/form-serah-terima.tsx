@@ -118,7 +118,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
         </Field>
       </div>
 
-      <p className="rounded-lg bg-muted/60 px-4 py-3 text-sm" aria-live="polite">
+      <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm" aria-live="polite">
         {tanggalSah ? (
           <>
             Batas pemasukan: <b>{formatTanggal(batasPemasukan(selesai))}</b> · Diserahkan sekarang:{" "}
@@ -142,7 +142,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
         )}
       </p>
 
-      <section className="flex flex-col gap-1 rounded-lg border border-border p-4">
+      <section className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
         <h3 className="font-medium">Kelengkapan berkas</h3>
         <p className="text-sm text-muted-foreground">
           Cek keberadaan setiap dokumen. Kebenaran isinya diperiksa PPK pada tahap berikutnya.

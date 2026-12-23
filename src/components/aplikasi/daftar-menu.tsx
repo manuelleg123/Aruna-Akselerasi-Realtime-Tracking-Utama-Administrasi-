@@ -16,7 +16,7 @@ import { useDataAruna } from "./penyedia-data";
 export function DaftarMenu() {
   const { tutupSidebar } = useKerangka();
   const { data, pengguna } = useDataAruna();
-  const kelompok = menuUntuk(menuDiizinkan(pengguna.role, data.hakAkses));
+  const kelompok = menuUntuk(menuDiizinkan(pengguna, data.hakAkses));
 
   return (
     <nav className="flex flex-col gap-y-1 p-2">
@@ -31,7 +31,7 @@ export function DaftarMenu() {
                 key={href}
                 href={href}
                 onClick={tutupSidebar}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground has-data-active:bg-sidebar-accent has-data-active:font-medium has-data-active:text-sidebar-accent-foreground"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground has-data-active:bg-sidebar-accent has-data-active:font-medium has-data-active:text-sidebar-accent-foreground"
               >
                 <Ikon className="size-4 shrink-0" />
                 {label}

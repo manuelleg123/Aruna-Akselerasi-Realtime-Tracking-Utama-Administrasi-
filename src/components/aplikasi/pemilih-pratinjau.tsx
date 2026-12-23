@@ -6,7 +6,7 @@ import {
   NativeSelectOptGroup,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { LABEL_ROLE } from "@/lib/alur/akses";
+import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
 import { namaPendek } from "@/lib/alur/status";
 import { ROLE } from "@/lib/alur/tipe";
 import { PRATINJAU_AKTIF, useDataAruna } from "./penyedia-data";
@@ -34,6 +34,7 @@ export function PemilihPratinjau() {
               {daftar.map((u) => (
                 <NativeSelectOption key={u.id} value={u.id}>
                   {namaPendek(u.nama)} · {u.jabatan}
+                  {u.admin && ` · ${LABEL_ADMIN}`}
                 </NativeSelectOption>
               ))}
             </NativeSelectOptGroup>

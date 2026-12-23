@@ -1,6 +1,16 @@
 "use client";
 
-import { BellRing, ChartBarStacked, ClipboardX, ListChecks } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BellRing,
+  CalendarCheck,
+  ChartBarStacked,
+  ClipboardX,
+  FileCheck2,
+  ListChecks,
+  Timer,
+} from "lucide-react";
 import Link from "next/link";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { KeadaanKosong } from "@/components/alur/keadaan-kosong";
@@ -9,6 +19,7 @@ import { DaftarBatang } from "@/components/blok/daftar-batang";
 import { JudulBlok } from "@/components/blok/judul-blok";
 import { BarisMetrik, type Metrik } from "@/components/blok/kartu-metrik";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -21,6 +32,7 @@ import { Wadah } from "@/components/wadah";
 import { bolehBuka } from "@/lib/alur/akses";
 import {
   AMBANG_PERHATIAN,
+  BATAS_PERHATIAN_DASHBOARD,
   KONDISI_AWAL_LOLOS_PERTAMA,
   TARGET_LOLOS_PERTAMA,
 } from "@/lib/alur/ringkasan";
@@ -34,26 +46,29 @@ const persen1 = (r: number) =>
 export function TampilanDashboard({ sekarang }: { sekarang: string }) {
   const { data, pengguna } = useDataAruna();
   const r = ambilDataDashboard(data, sekarang);
-  const bisaBukaDetail = bolehBuka(pengguna.role, data.hakAkses, "register");
+  const bisaBukaDetail = bolehBuka(pengguna, data.hakAkses, "register");
 
   const metrik: Metrik[] = [
     {
       judul: "Lolos pemeriksaan PPK pertama",
       nilai: formatRasio(r.lolosPertama.jumlah, r.lolosPertama.dari),
-      perubahan: null,
       keterangan: `${r.lolosPertama.jumlah} dari ${r.lolosPertama.dari} berkas · kondisi awal ${persen1(KONDISI_AWAL_LOLOS_PERTAMA)}, target ${formatPersen(TARGET_LOLOS_PERTAMA)}`,
+      ikon: BadgeCheck,
+      warna: "text-status-lengkap",
     },
     {
       judul: "Berkas lengkap saat diserahkan",
       nilai: formatRasio(r.lengkapSaatDiserahkan.jumlah, r.lengkapSaatDiserahkan.dari),
-      perubahan: null,
       keterangan: `${r.lengkapSaatDiserahkan.dari - r.lengkapSaatDiserahkan.jumlah} berkas dikembalikan saat penerimaan`,
+      ikon: FileCheck2,
+      warna: "text-status-diterima",
     },
     {
       judul: "Diserahkan dalam 5 hari kerja",
       nilai: formatRasio(r.tepatWaktu.jumlah, r.tepatWaktu.dari),
-      perubahan: null,
       keterangan: `${r.tepatWaktu.dari - r.tepatWaktu.jumlah} berkas melewati batas pemasukan`,
+      ikon: CalendarCheck,
+      warna: "text-status-diperiksa",
     },
     {
       judul: "Rata-rata lama penyelesaian",
@@ -61,41 +76,54 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
         r.rataLamaPenyelesaian.nilai === null
           ? "–"
           : `${r.rataLamaPenyelesaian.nilai.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} hari kerja`,
-      perubahan: null,
       keterangan: `Dari diserahkan sampai lengkap, ${r.rataLamaPenyelesaian.jumlahBerkas} berkas`,
+      ikon: Timer,
+      warna: "text-status-ulang",
     },
   ];
 
+  const tampil = r.perhatian.slice(0, BATAS_PERHATIAN_DASHBOARD);
+  const sisa = r.perhatian.length - tampil.length;
+
   return (
-    <div>
-      <Wadah className="flex flex-wrap items-end justify-between gap-3 border-b border-border py-4">
-        <div>
-          <h2 className="text-xl font-medium text-balance">
-            {r.perhatian.length
-              ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
-              : "Semua berkas bergerak sesuai alur"}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Per {formatWaktu(sekarang)} WIT. {r.berkasBerjalan} berkas masih berjalan dari{" "}
-            {r.totalBerkas} berkas yang tercatat serah terimanya.
-          </p>
-        </div>
-        <Badge variant="outline">Data contoh</Badge>
-      </Wadah>
+    <Wadah className="flex flex-col gap-4 py-6">
+      <BarisMetrik metrik={metrik} />
 
-      <Wadah className="border-b border-border">
-        <BarisMetrik metrik={metrik} />
-      </Wadah>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="flex flex-col gap-4 lg:col-span-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-xl font-medium text-balance">
+                {r.perhatian.length
+                  ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
+                  : "Semua berkas bergerak sesuai alur"}
+              </h2>
+              <Badge variant="outline">Data contoh</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Per {formatWaktu(sekarang)} WIT. {r.berkasBerjalan} berkas masih berjalan dari{" "}
+              {r.totalBerkas} berkas yang tercatat serah terimanya.
+            </p>
+          </div>
 
-      <div className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-        <Wadah className="py-4 lg:col-span-3">
-          <section className="flex flex-col gap-3">
-            <JudulBlok judul="Perlu perhatian" ikon={BellRing} />
-            {r.perhatian.length === 0 ? (
+          <Card className="gap-3 px-4">
+            <div className="flex items-center justify-between gap-3">
+              <JudulBlok judul="Perlu perhatian" ikon={BellRing} />
+              {sisa > 0 && bisaBukaDetail && (
+                <Link
+                  href="/register?perhatian=1"
+                  className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-status-diterima hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Lihat lebih
+                  <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              )}
+            </div>
+            {tampil.length === 0 ? (
               <KeadaanKosong pesan="Tidak ada berkas yang tertahan." />
             ) : (
-              <ul className="max-h-[30rem] divide-y divide-border overflow-y-auto pr-1">
-                {r.perhatian.map(({ berkas: b, alasan }) => {
+              <ul className="divide-y divide-border">
+                {tampil.map(({ berkas: b, alasan }) => {
                   const isi = (
                     <>
                       <span className="min-w-0">
@@ -114,7 +142,7 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
                       {bisaBukaDetail ? (
                         <Link
                           href={`/berkas/${b.id}`}
-                          className={`${kelas} -mx-2 rounded-md px-2 hover:bg-muted`}
+                          className={`${kelas} -mx-2 rounded-lg px-2 hover:bg-muted`}
                         >
                           {isi}
                         </Link>
@@ -126,75 +154,73 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
                 })}
               </ul>
             )}
+            {sisa > 0 && !bisaBukaDetail && (
+              <p className="text-sm text-muted-foreground">dan {sisa} berkas lainnya</p>
+            )}
             <p className="text-xs text-muted-foreground">
-              Ambang contoh: {AMBANG_PERHATIAN.pengelola} hari kerja di pengelola atau PPK,{" "}
-              {AMBANG_PERHATIAN.pelaksana} hari kerja di pelaksana. Standar waktu resmi ditetapkan
-              pada jangka menengah dari data ini.
+              Urut dari yang paling lama tertahan. Ambang contoh: {AMBANG_PERHATIAN.pengelola} hari
+              kerja di pengelola atau PPK, {AMBANG_PERHATIAN.pelaksana} hari kerja di pelaksana.
+              Standar waktu resmi ditetapkan pada jangka menengah dari data ini.
             </p>
-          </section>
-        </Wadah>
-        <Wadah className="py-4 lg:col-span-2">
-          <section className="flex flex-col gap-4">
-            <JudulBlok judul="Berkas per status" ikon={ChartBarStacked} />
-            <DaftarBatang
-              judul="Jumlah berkas per status"
-              data={r.perStatus.map((s) => ({
-                label: LABEL_STATUS[s.status],
-                nilai: s.jumlah,
-                warna: warnaStatus(s.status),
-              }))}
-            />
-          </section>
-        </Wadah>
+          </Card>
+        </div>
+
+        <Card className="gap-4 self-start px-4 lg:col-span-2">
+          <JudulBlok judul="Berkas per status" ikon={ChartBarStacked} />
+          <DaftarBatang
+            judul="Jumlah berkas per status"
+            data={r.perStatus.map((s) => ({
+              label: LABEL_STATUS[s.status],
+              nilai: s.jumlah,
+              warna: warnaStatus(s.status),
+            }))}
+          />
+        </Card>
       </div>
 
-      <div className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <Wadah className="py-4">
-          <section className="flex flex-col gap-4">
-            <JudulBlok judul="Kekurangan berkas tersering saat penerimaan" ikon={ClipboardX} />
-            <DaftarBatang
-              judul="Kekurangan berkas tersering"
-              data={r.kekuranganTersering.map((k) => ({
-                label: k.label,
-                nilai: k.jumlah,
-                warna: "var(--status-ulang)",
-              }))}
-            />
-          </section>
-        </Wadah>
-        <Wadah className="py-4">
-          <section className="flex flex-col gap-2">
-            <JudulBlok judul="Progres per kegiatan" ikon={ListChecks} />
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kegiatan</TableHead>
-                  <TableHead className="text-right">Berkas</TableHead>
-                  <TableHead className="text-right">Lengkap</TableHead>
-                  <TableHead className="text-right">Dikembalikan</TableHead>
-                  <TableHead className="text-right">Terlambat diserahkan</TableHead>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="gap-4 px-4">
+          <JudulBlok judul="Kekurangan berkas tersering saat penerimaan" ikon={ClipboardX} />
+          <DaftarBatang
+            judul="Kekurangan berkas tersering"
+            data={r.kekuranganTersering.map((k) => ({
+              label: k.label,
+              nilai: k.jumlah,
+              warna: "var(--status-ulang)",
+            }))}
+          />
+        </Card>
+        <Card className="gap-2 px-4">
+          <JudulBlok judul="Progres per kegiatan" ikon={ListChecks} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kegiatan</TableHead>
+                <TableHead className="text-right">Berkas</TableHead>
+                <TableHead className="text-right">Lengkap</TableHead>
+                <TableHead className="text-right">Dikembalikan</TableHead>
+                <TableHead className="text-right">Terlambat diserahkan</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.perKegiatan.map((k) => (
+                <TableRow key={k.kegiatan}>
+                  <TableCell className="whitespace-normal">{k.kegiatan}</TableCell>
+                  <TableCell className="text-right tabular-nums">{k.berkas}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {k.lengkap}{" "}
+                    <span className="text-xs text-muted-foreground">
+                      ({formatRasio(k.lengkap, k.berkas)})
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{k.dikembalikan}</TableCell>
+                  <TableCell className="text-right tabular-nums">{k.terlambat}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {r.perKegiatan.map((k) => (
-                  <TableRow key={k.kegiatan}>
-                    <TableCell className="whitespace-normal">{k.kegiatan}</TableCell>
-                    <TableCell className="text-right tabular-nums">{k.berkas}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {k.lengkap}{" "}
-                      <span className="text-xs text-muted-foreground">
-                        ({formatRasio(k.lengkap, k.berkas)})
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{k.dikembalikan}</TableCell>
-                    <TableCell className="text-right tabular-nums">{k.terlambat}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </section>
-        </Wadah>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       </div>
-    </div>
+    </Wadah>
   );
 }

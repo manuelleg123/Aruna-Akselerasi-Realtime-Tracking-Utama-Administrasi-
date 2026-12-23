@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { ROLE, TIM } from "@/lib/alur/tipe";
 
-/** Form tambah pengguna. Dipakai form (klien) dan aksi (nanti server action). */
+/**
+ * Form tambah pengguna. Dipakai form (klien) dan aksi (nanti server action).
+ * Administrator bukan pilihan role: diberikan lewat Penunjukan Pejabat.
+ */
 export const skemaPengguna = z
   .object({
     nama: z
@@ -20,10 +23,6 @@ export const skemaPengguna = z
   .refine((d) => !(["pelaksana", "pj"].includes(d.role) && !d.tim), {
     path: ["tim"],
     message: "Tim wajib diisi untuk Pelaksana dan Penanggung jawab kegiatan.",
-  })
-  .refine((d) => !(d.role === "admin" && d.tim), {
-    path: ["tim"],
-    message: "Akun Administrator tidak punya tim.",
   });
 
 export type InputPengguna = z.infer<typeof skemaPengguna>;

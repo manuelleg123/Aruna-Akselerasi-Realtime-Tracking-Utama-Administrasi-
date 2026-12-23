@@ -30,7 +30,8 @@ export default function LayoutAplikasi({ children }: LayoutProps<"/">) {
       >
         {children}
       </KerangkaAplikasi>
-      <Toaster position="bottom-center" />
+      {/* Jarak bawah agar toast tidak menutupi footer yang tetap. */}
+      <Toaster position="bottom-center" offset={{ bottom: 64 }} mobileOffset={{ bottom: 56 }} />
     </PenyediaDataAruna>
   );
 }
