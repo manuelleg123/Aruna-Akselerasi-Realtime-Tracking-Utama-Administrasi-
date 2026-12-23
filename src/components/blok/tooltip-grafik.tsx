@@ -14,7 +14,7 @@ export function TooltipGrafik({
 }: Partial<TooltipContentProps>) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="min-w-32 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+    <div className="min-w-32 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
       {label !== undefined && label !== "" && <div className="mb-1 font-medium">{label}</div>}
       <ul className="flex flex-col gap-1">
         {payload.map((item) => (

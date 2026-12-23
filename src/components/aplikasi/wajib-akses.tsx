@@ -15,7 +15,7 @@ import { useDataAruna } from "./penyedia-data";
  */
 export function WajibAkses({ menu, children }: { menu: KunciMenu; children: React.ReactNode }) {
   const { data, pengguna } = useDataAruna();
-  const diizinkan = menuDiizinkan(pengguna.role, data.hakAkses);
+  const diizinkan = menuDiizinkan(pengguna, data.hakAkses);
   if (diizinkan.includes(menu)) return children;
 
   const pertama = diizinkan[0];

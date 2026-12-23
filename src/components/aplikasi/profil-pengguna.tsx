@@ -47,7 +47,7 @@ export function ProfilPengguna({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Profil ${nama}`}
-        className="flex items-center gap-2 rounded-md p-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:pr-2"
+        className="flex items-center gap-2 rounded-lg p-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:pr-2"
       >
         <Avatar className="size-9">
           <AvatarFallback className="bg-primary text-xs text-primary-foreground">

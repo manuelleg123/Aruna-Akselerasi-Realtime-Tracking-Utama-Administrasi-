@@ -171,23 +171,23 @@ describe("kelola pengguna", () => {
 
   it("PPK dan Bendahara masing-masing satu orang dan tidak boleh sama", () => {
     let data = buatDataAwal();
-    expect(ditolak(data, "admin", { jenis: "tunjuk", jabatan: "ppk", id: "ikhsan" })).toMatch(
+    expect(ditolak(data, "ailsa", { jenis: "tunjuk", jabatan: "ppk", id: "ikhsan" })).toMatch(
       /tidak boleh orang yang sama/,
     );
-    expect(ditolak(data, "admin", { jenis: "tunjuk", jabatan: "ppk", id: "dewi" })).toMatch(
+    expect(ditolak(data, "ailsa", { jenis: "tunjuk", jabatan: "ppk", id: "dewi" })).toMatch(
       /Pengelola keuangan/,
     );
-    data = jalankan(data, "admin", { jenis: "tunjuk", jabatan: "ppk", id: "harry" }).data;
+    data = jalankan(data, "ailsa", { jenis: "tunjuk", jabatan: "ppk", id: "harry" }).data;
     expect(data.pengguna.filter((u) => u.ppk).map((u) => u.id)).toEqual(["harry"]);
   });
 
   it("Pimpinan hanya satu pengguna", () => {
     const data = buatDataAwal();
-    expect(ditolak(data, "admin", { jenis: "ubahRole", id: "adi", role: "kepala" })).toMatch(
+    expect(ditolak(data, "ailsa", { jenis: "ubahRole", id: "adi", role: "kepala" })).toMatch(
       /Cynthia Pinontoan/,
     );
     expect(
-      ditolak(data, "admin", {
+      ditolak(data, "ailsa", {
         jenis: "tambahPengguna",
         input: { nama: "Pimpinan Baru", jabatan: "Kepala", role: "kepala", tim: "" },
       }),
@@ -195,7 +195,7 @@ describe("kelola pengguna", () => {
   });
 
   it("mengubah role pejabat mencabut penunjukannya", () => {
-    const data = jalankan(buatDataAwal(), "admin", {
+    const data = jalankan(buatDataAwal(), "ailsa", {
       jenis: "ubahRole",
       id: "wahyu",
       role: "pelaksana",
@@ -205,34 +205,75 @@ describe("kelola pengguna", () => {
   });
 
   it("role akun sendiri tidak bisa diubah", () => {
-    expect(ditolak(buatDataAwal(), "admin", { jenis: "ubahRole", id: "admin", role: "pj" })).toMatch(
+    expect(ditolak(buatDataAwal(), "ailsa", { jenis: "ubahRole", id: "ailsa", role: "pj" })).toMatch(
       /sedang dipakai/,
     );
   });
 
   it("tambah pengguna: nama unik dan tim wajib untuk pelaksana", () => {
     const data = buatDataAwal();
-    ditolak(data, "admin", {
+    ditolak(data, "ailsa", {
       jenis: "tambahPengguna",
       input: { nama: "dewi yarti, s.tr.stat.", jabatan: "X", role: "pelaksana", tim: "Umum" },
     });
-    ditolak(data, "admin", {
+    ditolak(data, "ailsa", {
       jenis: "tambahPengguna",
       input: { nama: "Yohanes Kambu", jabatan: "Pelaksana", role: "pelaksana", tim: "" },
     });
-    const hasil = jalankan(data, "admin", {
+    const hasil = jalankan(data, "ailsa", {
       jenis: "tambahPengguna",
       input: { nama: "Yohanes Kambu", jabatan: "Pelaksana", role: "pelaksana", tim: "Produksi" },
     });
     expect(daftarPelaksana(hasil.data)).toContainEqual({ nama: "Yohanes Kambu", tim: "Produksi" });
   });
 
+  it("Administrator ditunjuk paling banyak dua orang", () => {
+    let data = buatDataAwal();
+    // PPK boleh merangkap admin; role, tim, dan penunjukan PPK tetap.
+    data = jalankan(data, "ailsa", { jenis: "tunjukAdmin", id: "wahyu" }).data;
+    expect(pengguna(data, "wahyu")).toMatchObject({
+      role: "pengelola",
+      tim: "Umum",
+      ppk: true,
+      admin: true,
+    });
+    const pesan = ditolak(data, "ailsa", { jenis: "tunjukAdmin", id: "adi" });
+    expect(pesan).toMatch(/paling banyak 2 orang/);
+    expect(pesan).toMatch(/Wahyu Gayuh Rizkyanti/);
+    expect(pesan).toMatch(/Ailsa Cantika Putri/);
+    expect(data.pengguna.filter((u) => u.admin)).toHaveLength(2);
+  });
+
+  it("admin tidak bisa melepas dirinya sendiri", () => {
+    let data = buatDataAwal();
+    expect(ditolak(data, "ailsa", { jenis: "lepasAdmin", id: "ailsa" })).toMatch(/sendiri/);
+    data = jalankan(data, "ailsa", { jenis: "tunjukAdmin", id: "adi" }).data;
+    data = jalankan(data, "adi", { jenis: "lepasAdmin", id: "ailsa" }).data;
+    expect(pengguna(data, "ailsa")).toMatchObject({ role: "pelaksana", tim: "Sosial" });
+    expect(pengguna(data, "ailsa").admin).toBeUndefined();
+    expect(ditolak(data, "adi", { jenis: "lepasAdmin", id: "adi" })).toMatch(/sendiri/);
+  });
+
+  it("hanya admin yang menunjuk Administrator", () => {
+    const data = buatDataAwal();
+    ditolak(data, "dewi", { jenis: "tunjukAdmin", id: "adi" });
+    ditolak(data, "dewi", { jenis: "lepasAdmin", id: "ailsa" });
+  });
+
+  it("admin tetap pelaksana: muncul di pilihan pelaksana dan bisa diserahkan SPJ-nya", () => {
+    const data = buatDataAwal();
+    expect(daftarPelaksana(data)).toContainEqual({
+      nama: "Ailsa Cantika Putri, A.Md.Stat.",
+      tim: "Sosial",
+    });
+  });
+
   it("hak akses: Lacak terkunci, menu lain bisa dibuka dan ditutup", () => {
     let data = buatDataAwal();
-    ditolak(data, "admin", { jenis: "ubahAkses", role: "pj", menu: "lacak", boleh: false });
-    data = jalankan(data, "admin", { jenis: "ubahAkses", role: "pj", menu: "register", boleh: true }).data;
+    ditolak(data, "ailsa", { jenis: "ubahAkses", role: "pj", menu: "lacak", boleh: false });
+    data = jalankan(data, "ailsa", { jenis: "ubahAkses", role: "pj", menu: "register", boleh: true }).data;
     expect(data.hakAkses.pj).toContain("register");
-    data = jalankan(data, "admin", { jenis: "ubahAkses", role: "pj", menu: "register", boleh: false }).data;
+    data = jalankan(data, "ailsa", { jenis: "ubahAkses", role: "pj", menu: "register", boleh: false }).data;
     expect(data.hakAkses.pj).not.toContain("register");
   });
 });

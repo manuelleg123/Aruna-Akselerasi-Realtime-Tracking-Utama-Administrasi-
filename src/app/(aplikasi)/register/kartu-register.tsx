@@ -15,7 +15,7 @@ export function KartuRegister({ data }: { data: BerkasDenganInfo[] }) {
         <li key={b.id}>
           <Link
             href={`/berkas/${b.id}`}
-            className="flex flex-col gap-1.5 rounded-lg border border-border p-3 text-sm hover:bg-muted/50"
+            className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-3 text-sm hover:bg-muted/50"
           >
             <span className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">{b.id}</span>

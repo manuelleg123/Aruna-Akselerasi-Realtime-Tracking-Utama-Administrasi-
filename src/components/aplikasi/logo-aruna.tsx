@@ -1,41 +1,56 @@
+import { cn } from "cn";
 import Image from "next/image";
 import Link from "next/link";
 
 const ALT = "ARUNA - Akselerasi Realtime & Tracking Utama Administrasi";
 
 /**
- * Logo ARUNA di kiri atas sidebar, tautan ke dashboard. Logo berwarna untuk
- * mode terang, putih untuk mode gelap. Tema dipilih lewat kelas `.dark`
- * (next-themes), bukan media query, jadi keduanya dimuat eager: logo ada di
- * atas layar, filenya kecil (di bawah 15 KB), dan tidak berkedip saat tema
- * diganti. File disiapkan dari aset Kasubbag Umum: dipotong sesuai isi,
- * lebar 400px (sekitar 2 kali ukuran tampil).
+ * Logo ARUNA (640 x 136) untuk mode terang dan gelap. Tema dipilih lewat kelas
+ * `.dark` (next-themes), bukan media query, jadi keduanya dimuat eager: logo
+ * ada di atas layar, filenya kecil (sekitar 15 KB), dan tidak berkedip saat
+ * tema diganti. Lebar tampil diatur lewat `className` (bawaan 192px, selebar
+ * ruang sidebar).
  */
+export function GambarLogoAruna({
+  className = "w-48",
+  sizes = "192px",
+}: {
+  className?: string;
+  sizes?: string;
+}) {
+  return (
+    <>
+      <Image
+        src="/brand/aruna-logo-terang.png"
+        alt={ALT}
+        width={640}
+        height={136}
+        sizes={sizes}
+        loading="eager"
+        className={cn("h-auto dark:hidden", className)}
+      />
+      <Image
+        src="/brand/aruna-logo-gelap.png"
+        alt={ALT}
+        width={640}
+        height={136}
+        sizes={sizes}
+        loading="eager"
+        className={cn("hidden h-auto dark:block", className)}
+      />
+    </>
+  );
+}
+
+/** Logo di kiri atas sidebar, tautan ke dashboard. */
 export function LogoAruna({ onClick }: { onClick?: () => void }) {
   return (
     <Link
       href="/dashboard"
       onClick={onClick}
-      className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      className="flex items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
-      <Image
-        src="/brand/aruna-logo.png"
-        alt={ALT}
-        width={400}
-        height={117}
-        sizes="176px"
-        loading="eager"
-        className="h-auto w-44 dark:hidden"
-      />
-      <Image
-        src="/brand/aruna-logo-putih.png"
-        alt={ALT}
-        width={400}
-        height={117}
-        sizes="176px"
-        loading="eager"
-        className="hidden h-auto w-44 dark:block"
-      />
+      <GambarLogoAruna />
     </Link>
   );
 }

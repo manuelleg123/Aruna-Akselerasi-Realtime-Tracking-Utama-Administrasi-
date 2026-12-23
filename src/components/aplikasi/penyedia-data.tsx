@@ -39,7 +39,7 @@ export function PenyediaDataAruna({ children }: { children: React.ReactNode }) {
 
   const pengguna =
     data.pengguna.find((u) => u.id === idPengguna) ??
-    data.pengguna.find((u) => u.role === "admin")!;
+    data.pengguna.find((u) => u.admin)!;
 
   const kirim = useCallback(
     (aksi: Aksi) => {

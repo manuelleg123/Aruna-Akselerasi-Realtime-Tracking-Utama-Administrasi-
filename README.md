@@ -74,7 +74,7 @@ Dibuat oleh `npm run db:seed`. Hanya untuk pengembangan.
 
 Seed bisa dijalankan berulang. Data dummy diganti baru, sedangkan akun yang sudah ada dilewati.
 
-Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Admin, Harry, Wahyu, Ikhsan, Dewi, Cynthia, Cahyani, Adi, Ailsa). Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Dewi (Kasubbag Umum). Data dummy dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
+Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Harry, Wahyu, Ikhsan, Dewi, Cynthia, Cahyani, Adi, Ailsa). Ailsa (Pelaksana, Tim Sosial) ditunjuk sebagai Administrator awal dan menjadi pilihan bawaan. Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Ailsa. Data dummy dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
 
 ## Halaman
 
@@ -82,12 +82,12 @@ Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau
 |---|---|---|
 | `/` | Publik | Beranda dan tautan |
 | `/login` | Publik | Login dengan username dan kata sandi |
-| `/dashboard` | Menu Dashboard | Kesimpulan, 4 KPI, perlu perhatian, berkas per status, kekurangan tersering, progres per kegiatan |
+| `/dashboard` | Menu Dashboard | 4 kartu KPI berwarna, jumlah berkas perlu ditindaklanjuti, 5 berkas paling lama tertahan ("Lihat lebih" ke daftar tersaring), berkas per status, kekurangan tersering, progres per kegiatan |
 | `/register` | Menu Daftar Pengajuan Berkas | Tabel berkas dengan cari, filter status dan kegiatan, dan "hanya yang melewati batas". Kartu di ponsel |
 | `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist PPK dan kelengkapan, catatan pengendalian, riwayat |
 | `/serah-terima/baru` | Menu Serah Terima | Form serah terima, hitung batas pemasukan dan kepatuhan, checklist kelengkapan |
-| `/lacak` | Semua role | Kartu SPJ menurut role (pelaksana, PJ kegiatan, role lain) |
-| `/admin/pengguna` | Administrator (Panel Admin) | Tambah pengguna, penunjukan PPK dan Bendahara, daftar pengguna, matriks hak akses menu |
+| `/lacak` | Semua role | Kartu SPJ ringkas menurut role (pelaksana, PJ kegiatan, role lain, Administrator); rincian dan tahapan di modal |
+| `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna (tambah lewat modal), penunjukan PPK, Bendahara, dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
 | `/uji` | Administrator | Bukti setiap dependency. Tidak ada di sidebar, hanya lewat URL. Dihapus di issue backend |
 
@@ -142,14 +142,15 @@ src/
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
   config/navigasi.ts kelompok dan urutan menu sidebar, judul halaman
   app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar, bilah atas, footer)
-  app/icon.png       favicon (ikon ARUNA)
+  app/apple-icon.png ikon layar utama iPhone/iPad (favicon ada di public/)
   app/(aplikasi)/uji/ halaman uji dependency
   components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data dummy,
                      pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
   components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
   components/ui/     komponen shadcn/ui
-public/brand/        logo ARUNA berwarna (mode terang) dan putih (mode gelap)
+public/brand/        logo dan ikon ARUNA untuk mode terang dan gelap, favicon terang/gelap
+public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 ```
 
 ## Catatan teknis
@@ -159,9 +160,10 @@ public/brand/        logo ARUNA berwarna (mode terang) dan putih (mode gelap)
 - **Tabel Better Auth** dibuat dengan `npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma`. Setelah itu jalankan `npm run db:migrate`.
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
 - **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`. Menu sidebar dibagi dalam kelompok (`KELOMPOK_MENU`) dengan urutan tetap; garis pemisah hanya muncul di antara kelompok yang berisi.
-- **Logo.** Logo ARUNA di `public/brand/` dipotong dari aset Kasubbag Umum dan diperkecil ke lebar 400px (di bawah 15 KB). Bila logo berganti, siapkan ulang dengan ukuran serupa; favicon ada di `src/app/icon.png` (192px).
+- **Logo.** Logo ARUNA di `public/brand/` (640 × 136, terang dan gelap) dan ikonnya (256px) dipotong dari aset Kasubbag Umum. Favicon mengikuti tema peramban, bukan tombol tema aplikasi: `metadata.icons` di `src/app/layout.tsx` mendaftarkan `favicon-terang.png` dan `favicon-gelap.png` dengan `media`. `public/favicon.ico` cadangan untuk peramban lama.
+- **Administrator adalah penunjukan, bukan role.** Seperti PPK dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
-- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (PPK, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
+- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (PPK, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action, termasuk batas dua Administrator; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
 - **Warna status** lewat token `--status-<kode>` dan `--status-<kode>-latar` di `globals.css`, dipakai `LencanaStatus` dan grafik berkas per status.
 - **Daftar hari libur** di `src/lib/hari-kerja.ts` bersifat sementara dan baru berisi libur bertanggal tetap. Nanti diganti tabel hari libur di database.

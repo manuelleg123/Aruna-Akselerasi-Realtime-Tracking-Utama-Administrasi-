@@ -1,4 +1,9 @@
-import { infoBerkas, ringkasDashboard, type InfoBerkas } from "@/lib/alur/ringkasan";
+import {
+  daftarPerhatian,
+  infoBerkas,
+  ringkasDashboard,
+  type InfoBerkas,
+} from "@/lib/alur/ringkasan";
 import type { Berkas, DataAruna, HakAkses, KodeStatus, Pengguna } from "@/lib/alur/tipe";
 
 /*
@@ -14,11 +19,20 @@ export type FilterRegister = {
   status?: KodeStatus | "";
   kegiatan?: string;
   hanyaTerlambat?: boolean;
+  /** Hanya berkas yang tertahan, sama dengan "Perlu perhatian" di dashboard. Butuh `sekarang`. */
+  perhatian?: boolean;
 };
 
 /** Berkas untuk register, terbaru di atas. */
-export function ambilDaftarBerkas(data: DataAruna, filter: FilterRegister = {}): BerkasDenganInfo[] {
+export function ambilDaftarBerkas(
+  data: DataAruna,
+  filter: FilterRegister = {},
+  sekarang: string | Date = new Date(),
+): BerkasDenganInfo[] {
   const cari = filter.cari?.trim().toLowerCase() ?? "";
+  const tertahan = filter.perhatian
+    ? new Set(daftarPerhatian(data.berkas, sekarang).map((p) => p.berkas.id))
+    : null;
   return data.berkas
     .map((berkas) => ({ berkas, info: infoBerkas(berkas) }))
     .filter(
@@ -27,7 +41,8 @@ export function ambilDaftarBerkas(data: DataAruna, filter: FilterRegister = {}):
           [b.pelaksana, b.id, b.nomorST, b.tujuan].join(" ").toLowerCase().includes(cari)) &&
         (!filter.status || b.status === filter.status) &&
         (!filter.kegiatan || b.kegiatan === filter.kegiatan) &&
-        (!filter.hanyaTerlambat || info.terlambat > 0),
+        (!filter.hanyaTerlambat || info.terlambat > 0) &&
+        (!tertahan || tertahan.has(b.id)),
     )
     .reverse();
 }

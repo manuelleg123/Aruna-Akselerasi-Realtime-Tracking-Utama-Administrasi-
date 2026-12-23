@@ -27,6 +27,10 @@ export function useKerangka() {
  * VisActor), bilah atas (judul, pratinjau role, tema, profil), dan footer.
  * Profil (membaca sesi) dikirim dari layout server sebagai slot di dalam
  * <Suspense>. Menu dibentuk dari hak akses pengguna yang sedang dipakai.
+ *
+ * Bilah atas (`sticky top-0`) dan footer (`sticky bottom-0`) tetap terlihat;
+ * hanya isi halaman yang bergulir. Lapisannya z-20, di bawah latar gelap
+ * sidebar ponsel (z-30).
  */
 export function KerangkaAplikasi({
   profil,
@@ -91,7 +95,7 @@ function BilahAtas({
   profil: React.ReactNode;
 }) {
   return (
-    <header className="border-b border-border">
+    <header className="sticky top-0 z-20 border-b border-border bg-background">
       <Wadah className="flex h-16 items-center justify-between gap-2 sm:gap-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button

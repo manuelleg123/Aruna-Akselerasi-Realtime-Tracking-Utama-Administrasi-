@@ -49,23 +49,49 @@ export function infoBerkas(berkas: Berkas): InfoBerkas {
 export const AMBANG_PERHATIAN = { pengelola: 2, pelaksana: 3 } as const;
 
 /** Alasan berkas perlu ditindaklanjuti, atau null bila masih wajar. */
-export function perluPerhatian(berkas: Berkas, sekarang: string | Date): string | null {
+export type Perhatian = { berkas: Berkas; alasan: string; hari: number };
+
+/**
+ * Berkas yang tertahan melewati ambang, dengan lama tertahan dalam hari kerja
+ * sejak langkah terakhirnya. null bila tidak perlu perhatian.
+ */
+export function tertahan(berkas: Berkas, sekarang: string | Date): Perhatian | null {
   const n = hariKerjaAntara(entriTerakhir(berkas).waktu, sekarang);
   const { pengelola, pelaksana } = AMBANG_PERHATIAN;
+  const jadi = (alasan: string) => ({ berkas, alasan, hari: n });
   switch (berkas.status) {
     case "diterima":
     case "ulang":
-      return n > pengelola ? `Menunggu pemeriksaan PPK ${n} hari kerja` : null;
+      return n > pengelola ? jadi(`Menunggu pemeriksaan PPK ${n} hari kerja`) : null;
     case "diperiksa":
-      return n > pengelola ? `Pemeriksaan PPK berjalan ${n} hari kerja` : null;
+      return n > pengelola ? jadi(`Pemeriksaan PPK berjalan ${n} hari kerja`) : null;
     case "dikembalikan":
-      return n > pelaksana ? `Belum diserahkan ulang ${n} hari kerja` : null;
+      return n > pelaksana ? jadi(`Belum diserahkan ulang ${n} hari kerja`) : null;
     case "lengkap":
-      return n > pengelola ? `Lengkap, belum diteruskan ${n} hari kerja` : null;
+      return n > pengelola ? jadi(`Lengkap, belum diteruskan ${n} hari kerja`) : null;
     default:
       return null;
   }
 }
+
+export function perluPerhatian(berkas: Berkas, sekarang: string | Date): string | null {
+  return tertahan(berkas, sekarang)?.alasan ?? null;
+}
+
+/**
+ * Semua berkas yang perlu perhatian, dari yang paling lama tertahan. Dipakai
+ * dashboard dan saringan "Perlu perhatian" di Daftar Pengajuan Berkas agar
+ * jumlahnya sama.
+ */
+export function daftarPerhatian(semua: readonly Berkas[], sekarang: string | Date): Perhatian[] {
+  return semua
+    .map((b) => tertahan(b, sekarang))
+    .filter((x): x is Perhatian => x !== null)
+    .sort((a, b) => b.hari - a.hari || a.berkas.id.localeCompare(b.berkas.id));
+}
+
+/** Jumlah berkas yang tampil di "Perlu perhatian" dashboard (paling banyak 10). */
+export const BATAS_PERHATIAN_DASHBOARD = 5;
 
 /** Kondisi awal dan target indikator utama (dari rancangan ARUNA). */
 export const KONDISI_AWAL_LOLOS_PERTAMA = 0.193;
@@ -76,7 +102,8 @@ export type Rasio = { jumlah: number; dari: number };
 export type RingkasanDashboard = {
   totalBerkas: number;
   berkasBerjalan: number;
-  perhatian: { berkas: Berkas; alasan: string }[];
+  /** Urut dari yang paling lama tertahan. */
+  perhatian: Perhatian[];
   lolosPertama: Rasio;
   lengkapSaatDiserahkan: Rasio;
   tepatWaktu: Rasio;
@@ -119,9 +146,7 @@ export function ringkasDashboard(
   return {
     totalBerkas: semua.length,
     berkasBerjalan: semua.filter((b) => !STATUS_LOLOS.includes(b.status)).length,
-    perhatian: semua
-      .map((berkas) => ({ berkas, alasan: perluPerhatian(berkas, sekarang) }))
-      .filter((x): x is { berkas: Berkas; alasan: string } => x.alasan !== null),
+    perhatian: daftarPerhatian(semua, sekarang),
     lolosPertama: {
       jumlah: diperiksa.filter((b) => ambil(b).lolosPertama).length,
       dari: diperiksa.length,

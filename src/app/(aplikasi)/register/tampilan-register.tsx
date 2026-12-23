@@ -1,8 +1,10 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,14 +16,21 @@ import { ambilDaftarBerkas } from "@/lib/data/kueri";
 import { KartuRegister } from "./kartu-register";
 import { TabelRegister } from "./tabel-register";
 
-export function TampilanRegister() {
+export function TampilanRegister({ sekarang }: { sekarang: string }) {
   const { data } = useDataAruna();
+  // "/register?perhatian=1" dari tautan "Lihat lebih" di dashboard.
+  const params = useSearchParams();
+  const [perhatian, setPerhatian] = useState(params.get("perhatian") === "1");
   const [cari, setCari] = useState("");
   const [status, setStatus] = useState<KodeStatus | "">("");
   const [kegiatan, setKegiatan] = useState("");
   const [hanyaTerlambat, setHanyaTerlambat] = useState(false);
 
-  const daftar = ambilDaftarBerkas(data, { cari, status, kegiatan, hanyaTerlambat });
+  const daftar = ambilDaftarBerkas(
+    data,
+    { cari, status, kegiatan, hanyaTerlambat, perhatian },
+    sekarang,
+  );
 
   return (
     <Wadah className="flex flex-col gap-4 py-6">
@@ -79,6 +88,10 @@ export function TampilanRegister() {
           />
           Hanya yang melewati batas
         </Label>
+        <Label className="flex items-center gap-2 font-normal">
+          <Checkbox checked={perhatian} onCheckedChange={(v) => setPerhatian(v === true)} />
+          Perlu perhatian
+        </Label>
       </div>
 
       <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -87,9 +100,9 @@ export function TampilanRegister() {
       <div className="md:hidden">
         <KartuRegister data={daftar} />
       </div>
-      <div className="hidden md:block">
+      <Card className="hidden py-0 md:flex">
         <TabelRegister data={daftar} />
-      </div>
+      </Card>
     </Wadah>
   );
 }

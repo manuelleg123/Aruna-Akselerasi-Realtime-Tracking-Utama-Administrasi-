@@ -27,7 +27,7 @@ describe("menuUntuk", () => {
 
   it("tidak ada menu Uji dependency untuk role mana pun", () => {
     for (const role of ROLE) {
-      const semua = menuUntuk(menuDiizinkan(role, HAK_AKSES_BAWAAN)).flat();
+      const semua = menuUntuk(menuDiizinkan({ role, admin: true }, HAK_AKSES_BAWAAN)).flat();
       expect(semua.map((m) => m.href)).not.toContain("/uji");
     }
   });

@@ -18,7 +18,7 @@ export function PanelAksi({ berkas }: { berkas: Berkas }) {
   if (panel.tombol.length === 0 && !panel.keterangan) return null;
 
   return (
-    <section aria-label="Tindakan" className="flex flex-col gap-2 rounded-lg bg-muted/50 p-4">
+    <section aria-label="Tindakan" className="flex flex-col gap-2 rounded-xl bg-muted/50 p-4">
       {panel.tombol.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {panel.tombol.map((t) => (

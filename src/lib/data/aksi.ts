@@ -1,4 +1,11 @@
-import { bolehBuka, LABEL_MENU, LABEL_ROLE, MENU_TERKUNCI } from "@/lib/alur/akses";
+import {
+  BATAS_ADMIN,
+  bolehBuka,
+  LABEL_ADMIN,
+  LABEL_MENU,
+  LABEL_ROLE,
+  MENU_TERKUNCI,
+} from "@/lib/alur/akses";
 import { panelAksi, type JenisAksiBerkas } from "@/lib/alur/aksi";
 import {
   butirBelumDilampirkan,
@@ -49,6 +56,8 @@ export type Aksi =
   | { jenis: "ubahRole"; id: string; role: Role }
   | { jenis: "ubahTim"; id: string; tim: Tim | "" }
   | { jenis: "tunjuk"; jabatan: "ppk" | "bendahara"; id: string | null }
+  | { jenis: "tunjukAdmin"; id: string }
+  | { jenis: "lepasAdmin"; id: string }
   | { jenis: "ubahAkses"; role: RoleDiatur; menu: KunciMenu; boleh: boolean };
 
 export type HasilAksi =
@@ -97,7 +106,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
 
   switch (aksi.jenis) {
     case "serahTerima": {
-      if (!bolehBuka(oleh.role, data.hakAkses, "serah-terima")) {
+      if (!bolehBuka(oleh, data.hakAkses, "serah-terima")) {
         return gagal(`Anda tidak punya akses ke menu ${LABEL_MENU["serah-terima"]}.`);
       }
       const cek = skemaSerahTerima.safeParse(aksi.input);
@@ -282,7 +291,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     }
 
     case "tambahPengguna": {
-      if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa menambah pengguna.");
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa menambah pengguna.");
       const cek = skemaPengguna.safeParse(aksi.input);
       if (!cek.success) return gagal(cek.error.issues[0]?.message ?? "Data belum lengkap.");
       const { nama, jabatan, role, tim } = cek.data;
@@ -312,7 +321,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     }
 
     case "ubahRole": {
-      if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa mengubah role.");
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa mengubah role.");
       const u = data.pengguna.find((x) => x.id === aksi.id);
       if (!u) return gagal("Pengguna tidak ditemukan.");
       if (u.id === oleh.id) return gagal("Role akun yang sedang dipakai tidak bisa diubah.");
@@ -329,7 +338,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
         return {
           ...tanpa(x, "ppk", "bendahara", "tim"),
           role: aksi.role,
-          ...(aksi.role !== "admin" && tim && { tim }),
+          ...(tim && { tim }),
           ...(aksi.role === "pengelola" && x.ppk && { ppk: true }),
           ...(aksi.role === "pengelola" && x.bendahara && { bendahara: true }),
         };
@@ -344,10 +353,9 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     }
 
     case "ubahTim": {
-      if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa mengubah tim.");
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa mengubah tim.");
       const u = data.pengguna.find((x) => x.id === aksi.id);
       if (!u) return gagal("Pengguna tidak ditemukan.");
-      if (u.role === "admin") return gagal("Akun Administrator tidak punya tim.");
       if (!aksi.tim && (u.role === "pelaksana" || u.role === "pj")) {
         return gagal("Pelaksana dan PJ kegiatan wajib punya tim.");
       }
@@ -360,7 +368,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     }
 
     case "tunjuk": {
-      if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa menunjuk pejabat.");
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa menunjuk pejabat.");
       const { jabatan } = aksi;
       const lain = jabatan === "ppk" ? "bendahara" : "ppk";
       const baru = aksi.id ? data.pengguna.find((u) => u.id === aksi.id) : undefined;
@@ -383,8 +391,41 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       };
     }
 
+    case "tunjukAdmin": {
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa menunjuk Administrator.");
+      const u = data.pengguna.find((x) => x.id === aksi.id);
+      if (!u) return gagal("Pengguna tidak ditemukan.");
+      if (u.admin) return { ok: true, data, pesan: null };
+      const admin = data.pengguna.filter((x) => x.admin);
+      if (admin.length >= BATAS_ADMIN) {
+        return gagal(
+          `${LABEL_ADMIN} paling banyak ${BATAS_ADMIN} orang: ${denganTitik(admin.map((x) => x.nama).join(" dan "))} Lepas salah satu dulu.`,
+        );
+      }
+      // PPK atau Bendahara boleh merangkap admin (keputusan 23 Des 2026).
+      return {
+        ok: true,
+        data: ubahPengguna(data, u.id, (x) => ({ ...x, admin: true })),
+        pesan: `${namaPendek(u.nama)} ditunjuk sebagai ${LABEL_ADMIN}`,
+      };
+    }
+
+    case "lepasAdmin": {
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa melepas Administrator.");
+      const u = data.pengguna.find((x) => x.id === aksi.id);
+      if (!u) return gagal("Pengguna tidak ditemukan.");
+      if (!u.admin) return { ok: true, data, pesan: null };
+      // Karena admin tidak bisa melepas dirinya sendiri, selalu tersisa minimal 1 admin.
+      if (u.id === oleh.id) return gagal(`Anda tidak bisa melepas penunjukan ${LABEL_ADMIN} Anda sendiri.`);
+      return {
+        ok: true,
+        data: ubahPengguna(data, u.id, (x) => tanpa(x, "admin")),
+        pesan: `${namaPendek(u.nama)} tidak lagi ${LABEL_ADMIN}, kembali sebagai ${LABEL_ROLE[u.role]}`,
+      };
+    }
+
     case "ubahAkses": {
-      if (oleh.role !== "admin") return gagal("Hanya Administrator yang bisa mengubah hak akses.");
+      if (!oleh.admin) return gagal("Hanya Administrator yang bisa mengubah hak akses.");
       if (aksi.menu === MENU_TERKUNCI) return gagal("Lacak SPJ selalu terbuka untuk semua role.");
       if (aksi.menu === "admin") return gagal(`Menu ${LABEL_MENU.admin} hanya untuk Administrator.`);
       const lama = data.hakAkses[aksi.role];

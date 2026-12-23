@@ -1,12 +1,19 @@
 "use client";
 
 import { FileCheck2 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { KeadaanKosong } from "@/components/alur/keadaan-kosong";
 import { Kepatuhan } from "@/components/alur/kepatuhan";
 import { LencanaStatus } from "@/components/alur/lencana-status";
 import { Linimasa, labelButirEntri } from "@/components/alur/linimasa";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Wadah } from "@/components/wadah";
@@ -15,44 +22,117 @@ import { infoBerkas } from "@/lib/alur/ringkasan";
 import { tampilanLacak } from "@/lib/alur/lacak";
 import { entriTerakhir } from "@/lib/alur/status";
 import type { Berkas } from "@/lib/alur/tipe";
+import { formatTanggal } from "@/lib/format";
 
-function KartuSPJ({ berkas: b, tampilkanNama }: { berkas: Berkas; tampilkanNama: boolean }) {
-  const info = infoBerkas(b);
-  const terakhir = entriTerakhir(b);
-  const kembali = b.status === "dikembalikan" ? terakhir : null;
-
+/** Kotak perbaikan untuk berkas yang dikembalikan (dari entri riwayat terakhir). */
+function KotakPerbaikan({ berkas: b }: { berkas: Berkas }) {
+  const kembali = b.status === "dikembalikan" ? entriTerakhir(b) : null;
+  if (!kembali?.butir || kembali.butir.length === 0) return null;
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-border p-4">
-      <p className="text-xs text-muted-foreground">
-        {b.id} · {b.kegiatan}
+    <div className="rounded-xl bg-status-dikembalikan-latar p-3 text-sm text-status-dikembalikan">
+      <p className="font-medium">
+        {kembali.tahap === "penerimaan" ? "Dokumen yang belum dilampirkan" : "Catatan perbaikan dari PPK"}
       </p>
-      {tampilkanNama && <p className="font-medium">{b.pelaksana}</p>}
-      <LencanaStatus status={b.status} />
-      <p className="text-sm text-muted-foreground">
-        Posisi berkas: <b className="text-foreground">{info.posisi}</b> ·{" "}
-        <Kepatuhan terlambat={info.terlambat} />
-      </p>
-      {kembali?.butir && kembali.butir.length > 0 && (
-        <div className="rounded-lg bg-status-dikembalikan-latar p-3 text-sm text-status-dikembalikan">
-          <p className="font-medium">
-            {kembali.tahap === "penerimaan"
-              ? "Dokumen yang belum dilampirkan"
-              : "Catatan perbaikan dari PPK"}
-          </p>
-          <ul className="mt-1 list-disc pl-5">
-            {kembali.butir.map((x) => (
-              <li key={x.kode}>
-                {labelButirEntri(kembali, x.kode)}
-                {x.catatan && kembali.tahap !== "penerimaan" && `: ${x.catatan}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="mt-1">
-        <Linimasa riwayat={b.riwayat} ringkas />
-      </div>
+      <ul className="mt-1 list-disc pl-5">
+        {kembali.butir.map((x) => (
+          <li key={x.kode}>
+            {labelButirEntri(kembali, x.kode)}
+            {x.catatan && kembali.tahap !== "penerimaan" && `: ${x.catatan}`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Kartu ringkas: nomor dan kegiatan, (nama di tampilan tim), status, posisi dan kepatuhan. */
+function KartuSPJ({
+  berkas: b,
+  tampilkanNama,
+  onBuka,
+}: {
+  berkas: Berkas;
+  tampilkanNama: boolean;
+  onBuka: () => void;
+}) {
+  const info = infoBerkas(b);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onBuka}
+        aria-haspopup="dialog"
+        className="flex w-full flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-ring hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="text-xs text-muted-foreground">
+          {b.id} · {b.kegiatan}
+        </span>
+        {tampilkanNama && <span className="font-medium">{b.pelaksana}</span>}
+        <LencanaStatus status={b.status} />
+        <span className="text-sm text-muted-foreground">
+          Posisi berkas: <b className="text-foreground">{info.posisi}</b> ·{" "}
+          <Kepatuhan terlambat={info.terlambat} />
+        </span>
+      </button>
     </li>
+  );
+}
+
+/** Rincian SPJ, hanya untuk dilihat. */
+function ModalSPJ({
+  berkas: b,
+  terbuka,
+  onTutup,
+}: {
+  berkas: Berkas | null;
+  terbuka: boolean;
+  onTutup: () => void;
+}) {
+  return (
+    <Dialog open={terbuka && b !== null} onOpenChange={(buka) => !buka && onTutup()}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-3 p-0 sm:max-w-xl">
+        {b && <IsiModalSPJ berkas={b} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function IsiModalSPJ({ berkas: b }: { berkas: Berkas }) {
+  const info = infoBerkas(b);
+  const baris: [string, React.ReactNode][] = [
+    ["Kegiatan", b.kegiatan],
+    ["Pelaksana", b.pelaksana],
+    ["Nomor surat tugas", b.nomorST],
+    ["Tujuan", b.tujuan],
+    ["Masa surat tugas", `${formatTanggal(b.mulai)} – ${formatTanggal(b.selesai)}`],
+    ["Posisi berkas", info.posisi],
+    ["Kepatuhan", <Kepatuhan key="k" terlambat={info.terlambat} />],
+  ];
+  return (
+    <>
+      <DialogHeader className="px-4 pt-4 pr-12">
+        <DialogTitle>{b.id}</DialogTitle>
+        <DialogDescription className="flex flex-wrap items-center gap-2">
+          <LencanaStatus status={b.status} />
+          <span>{b.kegiatan}</span>
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+          {baris.map(([label, nilai]) => (
+            <Fragment key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd>{nilai}</dd>
+            </Fragment>
+          ))}
+        </dl>
+        <KotakPerbaikan berkas={b} />
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Tahapan</h3>
+          <Linimasa riwayat={b.riwayat} ringkas />
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -61,13 +141,16 @@ export function TampilanLacak() {
   // Pilihan "Lihat SPJ milik" berlaku untuk pengguna yang memilihnya saja.
   const [pilihan, setPilihan] = useState<{ oleh: string; nilai: string } | null>(null);
   const t = tampilanLacak(pengguna, data, pilihan?.oleh === pengguna.id ? pilihan.nilai : null);
+  // Id tetap disimpan setelah ditutup agar isi modal tidak hilang saat animasi tutup.
+  const [modal, setModal] = useState<{ id: string; terbuka: boolean } | null>(null);
+  const berkasModal = t.berkas.find((b) => b.id === modal?.id) ?? null;
 
   return (
     <Wadah className="flex flex-col gap-4 py-6">
       <div>
         <h2 className="text-xl font-medium">Lacak status SPJ perjalanan dinas</h2>
         <p className="text-sm text-muted-foreground">
-          Posisi berkas, tahapan beserta waktunya, dan catatan perbaikan.
+          Tekan kartu untuk melihat rincian, catatan perbaikan, dan tahapan beserta waktunya.
           {pengguna.role === "pj"
             ? " Tampilan tim memuat SPJ yang sudah Selesai."
             : " SPJ berstatus Selesai tidak ditampilkan."}
@@ -105,13 +188,18 @@ export function TampilanLacak() {
           ) : (
             <ul className="flex flex-col gap-3">
               {t.berkas.map((b) => (
-                <KartuSPJ key={b.id} berkas={b} tampilkanNama={t.tampilkanNama} />
+                <KartuSPJ
+                  key={b.id}
+                  berkas={b}
+                  tampilkanNama={t.tampilkanNama}
+                  onBuka={() => setModal({ id: b.id, terbuka: true })}
+                />
               ))}
             </ul>
           )}
         </section>
 
-        <aside className="flex flex-col gap-4 rounded-xl border border-border p-4 text-sm">
+        <aside className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 text-sm">
           <div>
             <h3 className="font-medium">Dokumen yang wajib dibawa</h3>
             <p className="text-xs text-muted-foreground">
@@ -134,6 +222,11 @@ export function TampilanLacak() {
           </div>
         </aside>
       </div>
+      <ModalSPJ
+        berkas={berkasModal}
+        terbuka={modal?.terbuka ?? false}
+        onTutup={() => setModal((m) => m && { ...m, terbuka: false })}
+      />
     </Wadah>
   );
 }

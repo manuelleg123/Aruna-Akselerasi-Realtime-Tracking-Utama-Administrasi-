@@ -4,7 +4,7 @@ import { TampilanRegister } from "./tampilan-register";
 export default function HalamanRegister() {
   return (
     <HalamanAplikasi asal="/register" menu="register">
-      {() => <TampilanRegister />}
+      {(sekarang) => <TampilanRegister sekarang={sekarang} />}
     </HalamanAplikasi>
   );
 }

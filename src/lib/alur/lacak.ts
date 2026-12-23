@@ -6,13 +6,12 @@ export const SEMUA_ANGGOTA = "*";
 
 /**
  * Semua orang yang bisa menjadi pelaksana perjalanan dinas: semua pengguna
- * kecuali akun admin, ditambah pegawai yang belum punya akun. Tim mengikuti
- * data pengguna terbaru.
+ * (termasuk Pimpinan, PPK, Bendahara, dan Administrator), ditambah pegawai
+ * yang belum punya akun. Tim mengikuti data pengguna terbaru.
  */
 export function daftarPelaksana(data: DataAruna): { nama: string; tim: string }[] {
   const peta = new Map<string, string>();
   for (const u of data.pengguna) {
-    if (u.role === "admin") continue;
     peta.set(u.nama, u.tim ?? data.pegawai.find((p) => p.nama === u.nama)?.tim ?? "Umum");
   }
   for (const p of data.pegawai) {
@@ -39,6 +38,7 @@ const terbaruDulu = (a: Berkas, b: Berkas) =>
  * - Pelaksana: SPJ sendiri, tanpa yang Selesai.
  * - PJ kegiatan: SPJ timnya termasuk Selesai, atau SPJ satu anggota tim.
  * - Role lain: SPJ sendiri atau pegawai mana pun, tanpa yang Selesai.
+ * - Administrator: tetap bisa memilih SPJ pegawai mana pun, apa pun role asalnya.
  */
 export function tampilanLacak(
   pengguna: Pengguna,
@@ -50,7 +50,7 @@ export function tampilanLacak(
   const judulUntuk = (nama: string) =>
     nama === pengguna.nama ? "SPJ saya" : `SPJ ${namaPendek(nama)}`;
 
-  if (pengguna.role === "pelaksana") {
+  if (pengguna.role === "pelaksana" && !pengguna.admin) {
     return {
       judul: "SPJ saya",
       pilihan: null,
@@ -64,7 +64,10 @@ export function tampilanLacak(
 
   if (pengguna.role === "pj") {
     const tim = pengguna.tim ?? "";
-    const anggota = pelaksana.filter((p) => p.tim === tim && p.nama !== pengguna.nama);
+    // Admin yang ber-role PJ juga bisa memilih pegawai di luar timnya.
+    const anggota = pelaksana.filter(
+      (p) => (pengguna.admin || p.tim === tim) && p.nama !== pengguna.nama,
+    );
     const sah = [SEMUA_ANGGOTA, pengguna.nama, ...anggota.map((p) => p.nama)];
     const terpilih = pilihan && sah.includes(pilihan) ? pilihan : SEMUA_ANGGOTA;
     const semua = terpilih === SEMUA_ANGGOTA;

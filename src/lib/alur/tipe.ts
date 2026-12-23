@@ -102,10 +102,14 @@ export type Berkas = {
   riwayat: EntriRiwayat[];
 };
 
-export const ROLE = ["admin", "pengelola", "kasubbag", "kepala", "pj", "pelaksana"] as const;
+/**
+ * Role pengguna. Administrator bukan role, melainkan penunjukan (`Pengguna.admin`)
+ * seperti PPK dan Bendahara: semua pegawai tetap pelaksana perjalanan dinas.
+ */
+export const ROLE = ["pengelola", "kasubbag", "kepala", "pj", "pelaksana"] as const;
 export type Role = (typeof ROLE)[number];
-/** Role yang hak akses menunya bisa diatur admin. */
-export type RoleDiatur = Exclude<Role, "admin">;
+/** Role yang hak akses menunya bisa diatur admin (semua role). */
+export type RoleDiatur = Role;
 
 export const TIM = ["Distribusi", "Sosial", "Produksi", "IPDS", "Nerwilis", "Umum"] as const;
 export type Tim = (typeof TIM)[number];
@@ -121,6 +125,12 @@ export type Pengguna = {
   ppk?: boolean;
   /** Penunjukan sebagai Bendahara (hanya pengelola keuangan, hanya satu pengguna). */
   bendahara?: boolean;
+  /**
+   * Penunjukan sebagai Administrator (paling banyak `BATAS_ADMIN` pengguna, role apa
+   * pun). Menambah menu Administrator di atas menu role asal; role, tim, dan
+   * tombol aksi berkas tidak berubah.
+   */
+  admin?: boolean;
 };
 
 /** Pegawai yang belum punya akun tetapi bisa menjadi pelaksana. */

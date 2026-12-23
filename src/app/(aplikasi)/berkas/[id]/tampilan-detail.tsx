@@ -20,7 +20,7 @@ import { PanelAksi } from "./panel-aksi";
 
 function Bagian({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-1 rounded-lg border border-border p-4">
+    <section className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
       <h3 className="font-medium">{judul}</h3>
       {children}
     </section>

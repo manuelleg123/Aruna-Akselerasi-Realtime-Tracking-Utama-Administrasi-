@@ -10,10 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LABEL_MENU, LABEL_ROLE, MENU_ADMIN, MENU_TERKUNCI } from "@/lib/alur/akses";
-import { MENU_DIATUR, ROLE, type RoleDiatur } from "@/lib/alur/tipe";
-
-const ROLE_DIATUR = ROLE.filter((r): r is RoleDiatur => r !== "admin");
+import { LABEL_ADMIN, LABEL_MENU, LABEL_ROLE, MENU_ADMIN, MENU_TERKUNCI } from "@/lib/alur/akses";
+import { MENU_DIATUR, ROLE } from "@/lib/alur/tipe";
 
 /** Menu yang boleh dibuka tiap role. Centang tersimpan langsung. */
 export function MatriksHakAkses() {
@@ -32,7 +30,7 @@ export function MatriksHakAkses() {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {ROLE_DIATUR.map((role) => (
+        {ROLE.map((role) => (
           <TableRow key={role}>
             <TableCell>
               <span className="font-medium">{LABEL_ROLE[role]}</span>
@@ -60,8 +58,8 @@ export function MatriksHakAkses() {
         ))}
         <TableRow>
           <TableCell>
-            <span className="font-medium">{LABEL_ROLE.admin}</span>
-            <div className="text-xs text-muted-foreground">Tetap</div>
+            <span className="font-medium">{LABEL_ADMIN}</span>
+            <div className="text-xs text-muted-foreground">Tambahan di atas menu role asal</div>
           </TableCell>
           {MENU_DIATUR.map((m) => (
             <TableCell key={m} className="text-center text-muted-foreground">
