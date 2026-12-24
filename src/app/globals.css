@@ -38,6 +38,8 @@
   --color-status-ulang-latar: var(--status-ulang-latar);
   --color-status-lengkap: var(--status-lengkap);
   --color-status-lengkap-latar: var(--status-lengkap-latar);
+  --color-status-ppspm: var(--status-ppspm);
+  --color-status-ppspm-latar: var(--status-ppspm-latar);
   --color-status-bayar: var(--status-bayar);
   --color-status-bayar-latar: var(--status-bayar-latar);
   --color-status-selesai: var(--status-selesai);
@@ -115,6 +117,8 @@
   --status-ulang-latar: oklch(0.95 0.03 293);
   --status-lengkap: oklch(0.5 0.12 150);
   --status-lengkap-latar: oklch(0.95 0.04 150);
+  --status-ppspm: oklch(0.45 0.17 277);
+  --status-ppspm-latar: oklch(0.95 0.03 277);
   --status-bayar: oklch(0.5 0.09 200);
   --status-bayar-latar: oklch(0.95 0.03 200);
   --status-selesai: oklch(0.45 0.03 257);
@@ -164,6 +168,8 @@
   --status-ulang-latar: oklch(0.31 0.07 293);
   --status-lengkap: oklch(0.83 0.12 150);
   --status-lengkap-latar: oklch(0.3 0.05 150);
+  --status-ppspm: oklch(0.8 0.1 277);
+  --status-ppspm-latar: oklch(0.3 0.08 277);
   --status-bayar: oklch(0.83 0.09 195);
   --status-bayar-latar: oklch(0.3 0.045 200);
   --status-selesai: oklch(0.85 0.02 257);

@@ -4,22 +4,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
-import { ChecklistKelengkapan } from "@/components/alur/checklist";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import {
-  kelengkapanKosong,
-  kelengkapanKurang,
-  kelengkapanLengkap,
-} from "@/lib/alur/checklist";
 import { daftarPelaksana } from "@/lib/alur/lacak";
 import { batasPemasukan, hariTerlambat, tanggalWIT } from "@/lib/alur/waktu";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 import { skemaSerahTerima, type InputSerahTerima } from "@/lib/validasi/serah-terima";
 
-type NamaIsian = Exclude<keyof InputSerahTerima, "kelengkapan">;
+type NamaIsian = keyof InputSerahTerima;
 
 export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   const router = useRouter();
@@ -37,22 +31,15 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
       mulai: hariIni,
       selesai: hariIni,
       penyerah: "",
-      kelengkapan: kelengkapanKosong(),
     },
   });
-  const [mulai, selesai, kelengkapan] = useWatch({
-    control: form.control,
-    name: ["mulai", "selesai", "kelengkapan"],
+  const [mulai, selesai] = useWatch({ control: form.control, name: ["mulai", "selesai"] });
+
+  // Setelah disimpan langsung ke detail berkas, agar kelengkapan bisa segera diperiksa.
+  const simpan = form.handleSubmit((input) => {
+    const h = kirim({ jenis: "serahTerima", input });
+    if (h.ok && h.idBerkas) router.push(`/berkas/${h.idBerkas}`);
   });
-
-  const simpan = (hasil: "terima" | "kembalikan") =>
-    form.handleSubmit((input) => {
-      const h = kirim({ jenis: "serahTerima", hasil, input });
-      if (h.ok && h.idBerkas) router.push(`/berkas/${h.idBerkas}`);
-    })();
-
-  const bolehTerima = kelengkapanLengkap(kelengkapan);
-  const bolehKembalikan = kelengkapanKurang(kelengkapan);
   const tanggalSah = /^\d{4}-\d{2}-\d{2}$/.test(selesai ?? "");
   const terlambat = tanggalSah ? hariTerlambat(selesai, sekarang) : 0;
 
@@ -75,7 +62,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   );
 
   return (
-    <form noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-6">
+    <form noValidate onSubmit={simpan} className="flex flex-col gap-6">
       <div className="grid gap-4 sm:grid-cols-2">
         {isian("pelaksana", "Pelaksana perjalanan dinas", (f) => (
           <NativeSelect {...f} className="w-full">
@@ -107,8 +94,12 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
             ))}
           </NativeSelect>
         ))}
-        {isian("mulai", "Tanggal mulai", (f) => <Input {...f} type="date" />)}
-        {isian("selesai", "Tanggal surat tugas berakhir", (f) => <Input {...f} type="date" />)}
+        {isian("mulai", "Tanggal mulai", (f) => (
+          <Input {...f} type="date" />
+        ))}
+        {isian("selesai", "Tanggal surat tugas berakhir", (f) => (
+          <Input {...f} type="date" />
+        ))}
         {isian("penyerah", "Diserahkan oleh", (f) => (
           <Input {...f} placeholder="Kosongkan bila pelaksana sendiri" />
         ))}
@@ -124,9 +115,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
             Batas pemasukan: <b>{formatTanggal(batasPemasukan(selesai))}</b> · Diserahkan sekarang:{" "}
             <b>{formatWaktu(sekarang)}</b> ·{" "}
             {terlambat > 0 ? (
-              <span className="font-medium text-destructive">
-                Terlambat {terlambat} hari kerja
-              </span>
+              <span className="font-medium text-destructive">Terlambat {terlambat} hari kerja</span>
             ) : (
               <span className="font-medium text-success">Tepat waktu</span>
             )}
@@ -142,40 +131,15 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
         )}
       </p>
 
-      <section className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
-        <h3 className="font-medium">Kelengkapan berkas</h3>
+      <div className="flex flex-col gap-2">
+        <Button type="submit" className="self-start">
+          Simpan serah terima
+        </Button>
         <p className="text-sm text-muted-foreground">
-          Cek keberadaan setiap dokumen. Kebenaran isinya diperiksa PPK pada tahap berikutnya.
+          Berkas tercatat berstatus Diterima. Setelah disimpan, detail berkas terbuka untuk
+          memeriksa kelengkapannya.
         </p>
-        <ChecklistKelengkapan
-          nilai={kelengkapan}
-          bisaUbah
-          // Tulis per butir agar klik beruntun tidak memakai nilai lama.
-          onPilih={(kode, nilai) =>
-            form.setValue(`kelengkapan.${kode}`, nilai, { shouldDirty: true })
-          }
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="button" disabled={!bolehTerima} onClick={() => simpan("terima")}>
-            Terima berkas
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={!bolehKembalikan}
-            onClick={() => simpan("kembalikan")}
-          >
-            Catat dan kembalikan, berkas belum lengkap
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {bolehTerima
-            ? "Berkas lengkap dan akan diteruskan ke PPK untuk pemeriksaan dokumen."
-            : bolehKembalikan
-              ? "Serah terima tetap tercatat (untuk kepatuhan batas waktu), lalu berkas dikembalikan dengan daftar kekurangannya."
-              : "Cek semua butir terlebih dahulu."}
-        </p>
-      </section>
+      </div>
     </form>
   );
 }

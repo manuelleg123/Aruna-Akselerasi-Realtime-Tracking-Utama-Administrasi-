@@ -8,10 +8,11 @@ export default function HalamanSerahTerima() {
       {(sekarang) => (
         <Wadah className="flex max-w-4xl flex-col gap-4 py-6">
           <div>
-            <h2 className="text-xl font-medium">Catat serah terima dan kelengkapan berkas</h2>
+            <h2 className="text-xl font-medium">Catat serah terima berkas</h2>
             <p className="text-sm text-muted-foreground">
-              Penerima mengecek kelengkapan berkas di depan penyerah. Waktu dan penerima terekam
-              otomatis. Batas pemasukan 5 hari kerja setelah surat tugas berakhir.
+              Catat data berkas saat diterima dari pelaksana. Waktu dan penerima terekam otomatis.
+              Batas pemasukan 5 hari kerja setelah surat tugas berakhir. Kelengkapan diperiksa di
+              detail berkas setelah disimpan.
             </p>
           </div>
           <FormSerahTerima sekarang={sekarang} />

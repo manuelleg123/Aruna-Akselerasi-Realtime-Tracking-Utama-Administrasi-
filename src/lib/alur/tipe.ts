@@ -6,19 +6,31 @@
  * lapisan data diganti ke Prisma dengan bentuk data yang sama.
  */
 
+/**
+ * Status berkas, dalam urutan alur (issue #11). "Diteruskan ke ..." berlaku
+ * sampai pejabat berikutnya menekan tombol terima.
+ */
 export const KODE_STATUS = [
   "diterima",
   "diperiksa",
   "dikembalikan",
   "ulang",
-  "lengkap",
-  "bayar",
+  "diteruskan_ppk",
+  "diperiksa_ppk",
+  "diteruskan_ppspm",
+  "penerbitan_spm",
+  "diteruskan_bendahara",
+  "proses_pembayaran",
   "selesai",
 ] as const;
 export type KodeStatus = (typeof KODE_STATUS)[number];
 
-/** Asal pengembalian berkas. */
-export type Tahap = "penerimaan" | "pemeriksaan";
+/**
+ * Asal pengembalian berkas: pemeriksaan kelengkapan oleh Tim Administrasi,
+ * pemeriksaan PPK, atau PPSPM. Bendahara tidak mengembalikan berkas.
+ */
+export const TAHAP_KEMBALI = ["penerimaan", "ppk", "ppspm"] as const;
+export type Tahap = (typeof TAHAP_KEMBALI)[number];
 
 export const KODE_KELENGKAPAN = [
   "st",
@@ -45,7 +57,7 @@ export const KODE_PEMERIKSAAN = [
 ] as const;
 export type KodePemeriksaan = (typeof KODE_PEMERIKSAAN)[number];
 
-/** Kelengkapan dicek penerima saat serah terima: ada atau tidak. Tanpa catatan. */
+/** Kelengkapan dicek Tim Administrasi setelah serah terima: ada atau tidak. Tanpa catatan. */
 export type NilaiKelengkapan = "ada" | "tidak" | "na";
 /** Pemeriksaan dokumen oleh PPK: benar, sah, sesuai. */
 export type NilaiPemeriksaan = "sesuai" | "perbaikan" | "na";
@@ -75,6 +87,7 @@ export type EntriRiwayat = {
   oleh: string;
   /** Hanya untuk jenis "dikembalikan". */
   tahap?: Tahap;
+  /** Untuk pengembalian oleh PPSPM, berisi catatan PPSPM untuk pelaksana. */
   keterangan?: string;
   /** Hanya untuk jenis "dikembalikan". */
   butir?: ButirKembali[];
@@ -98,13 +111,13 @@ export type Berkas = {
   status: KodeStatus;
   kelengkapan: Kelengkapan;
   pemeriksaan: Pemeriksaan;
-  /** Urut dari yang paling lama. Entri pertama = serah terima pertama. */
+  /** Urut dari yang paling lama. Entri pertama = serah terima pertama (selalu "diterima"). */
   riwayat: EntriRiwayat[];
 };
 
 /**
  * Role pengguna. Administrator bukan role, melainkan penunjukan (`Pengguna.admin`)
- * seperti PPK dan Bendahara: semua pegawai tetap pelaksana perjalanan dinas.
+ * seperti PPK, PPSPM, dan Bendahara: semua pegawai tetap pelaksana perjalanan dinas.
  */
 export const ROLE = ["pengelola", "kasubbag", "kepala", "pj", "pelaksana"] as const;
 export type Role = (typeof ROLE)[number];
@@ -123,6 +136,8 @@ export type Pengguna = {
   tim?: Tim;
   /** Penunjukan sebagai PPK (hanya pengelola keuangan, hanya satu pengguna). */
   ppk?: boolean;
+  /** Penunjukan sebagai PPSPM (hanya pengelola keuangan, hanya satu pengguna). */
+  ppspm?: boolean;
   /** Penunjukan sebagai Bendahara (hanya pengelola keuangan, hanya satu pengguna). */
   bendahara?: boolean;
   /**

@@ -7,7 +7,7 @@ import type {
   Pemeriksaan,
 } from "./tipe";
 
-/** Butir kelengkapan berkas, dicek penerima saat serah terima. Butir contoh, disesuaikan dengan SOP. */
+/** Butir kelengkapan berkas, dicek Tim Administrasi setelah serah terima. Butir contoh, disesuaikan dengan SOP. */
 export const BUTIR_KELENGKAPAN: readonly { kode: KodeKelengkapan; label: string }[] = [
   { kode: "st", label: "Surat tugas" },
   { kode: "spd", label: "SPD dengan visum tempat tujuan" },
@@ -65,17 +65,15 @@ export function kelengkapanKosong(): Kelengkapan {
 }
 
 export function pemeriksaanKosong(): Pemeriksaan {
-  return Object.fromEntries(
-    BUTIR_PEMERIKSAAN.map((b) => [b.kode, { nilai: null }]),
-  ) as Pemeriksaan;
+  return Object.fromEntries(BUTIR_PEMERIKSAAN.map((b) => [b.kode, { nilai: null }])) as Pemeriksaan;
 }
 
-/** Semua butir ada atau tidak berlaku: berkas boleh diterima. */
+/** Semua butir ada atau tidak berlaku: berkas boleh diteruskan ke PPK. */
 export function kelengkapanLengkap(k: Kelengkapan): boolean {
   return BUTIR_KELENGKAPAN.every((b) => k[b.kode] === "ada" || k[b.kode] === "na");
 }
 
-/** Ada butir yang tidak ada: berkas boleh dicatat lalu dikembalikan. */
+/** Ada butir yang tidak ada: berkas boleh dikembalikan ke pelaksana. */
 export function kelengkapanKurang(k: Kelengkapan): boolean {
   return BUTIR_KELENGKAPAN.some((b) => k[b.kode] === "tidak");
 }
@@ -88,7 +86,7 @@ export function butirBelumDilampirkan(k: Kelengkapan) {
   }));
 }
 
-/** Semua butir sesuai atau N/A: berkas boleh dinyatakan lengkap. */
+/** Semua butir sesuai atau N/A: berkas boleh diteruskan ke PPSPM. */
 export function pemeriksaanSesuai(p: Pemeriksaan): boolean {
   return BUTIR_PEMERIKSAAN.every((b) => p[b.kode].nilai === "sesuai" || p[b.kode].nilai === "na");
 }
@@ -122,4 +120,11 @@ export function siapkanPemeriksaanUlang(p: Pemeriksaan): Pemeriksaan {
       ];
     }),
   ) as Pemeriksaan;
+}
+
+/** Setelah serah ulang diterima: butir kelengkapan "Tidak ada" dikosongkan agar dicek lagi. */
+export function siapkanKelengkapanUlang(k: Kelengkapan): Kelengkapan {
+  return Object.fromEntries(
+    BUTIR_KELENGKAPAN.map(({ kode }) => [kode, k[kode] === "tidak" ? null : k[kode]]),
+  ) as Kelengkapan;
 }

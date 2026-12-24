@@ -4,6 +4,7 @@ import {
   ringkasDashboard,
   type InfoBerkas,
 } from "@/lib/alur/ringkasan";
+import { lamaProsesPerTahap } from "@/lib/alur/tahap";
 import type { Berkas, DataAruna, HakAkses, KodeStatus, Pengguna } from "@/lib/alur/tipe";
 
 /*
@@ -54,6 +55,11 @@ export function ambilDetailBerkas(data: DataAruna, id: string): BerkasDenganInfo
 
 export function ambilDataDashboard(data: DataAruna, sekarang: string) {
   return ringkasDashboard(data.berkas, sekarang);
+}
+
+/** Blok "Lama proses per tahap" (terpisah dari ringkasan agar mudah diubah atau dilepas). */
+export function ambilLamaProsesTahap(data: DataAruna) {
+  return lamaProsesPerTahap(data.berkas);
 }
 
 export function ambilPengguna(data: DataAruna): Pengguna[] {

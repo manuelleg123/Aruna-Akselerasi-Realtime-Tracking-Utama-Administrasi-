@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
+import { JABATAN, LABEL_ADMIN, LABEL_JABATAN, LABEL_ROLE } from "@/lib/alur/akses";
 import { ROLE, TIM, type Pengguna, type Role, type Tim } from "@/lib/alur/tipe";
 
 const features = tableFeatures({});
@@ -70,10 +70,11 @@ const columns = kolom.columns([
     cell: ({ row: { original: u } }) => (
       <>
         <span className="font-medium">{u.nama}</span>
-        {u.ppk && <div className="text-xs text-muted-foreground">Ditunjuk sebagai PPK</div>}
-        {u.bendahara && (
-          <div className="text-xs text-muted-foreground">Ditunjuk sebagai Bendahara</div>
-        )}
+        {JABATAN.filter((j) => u[j]).map((j) => (
+          <div key={j} className="text-xs text-muted-foreground">
+            Ditunjuk sebagai {LABEL_JABATAN[j]}
+          </div>
+        ))}
         {u.admin && (
           <div className="text-xs text-muted-foreground">Ditunjuk sebagai {LABEL_ADMIN}</div>
         )}

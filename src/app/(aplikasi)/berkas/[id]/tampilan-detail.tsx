@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Wadah } from "@/components/wadah";
 import { panelAksi } from "@/lib/alur/aksi";
 import { LABEL_MENU } from "@/lib/alur/akses";
+import { catatanPPSPMTerbuka } from "@/lib/alur/status";
 import { ambilDetailBerkas } from "@/lib/data/kueri";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 import { CatatanPengendalian } from "./catatan-pengendalian";
@@ -55,6 +56,7 @@ export function TampilanDetail({ id }: { id: string }) {
 
   const { berkas: b, info } = detail;
   const panel = panelAksi(pengguna, b);
+  const catatanPPSPM = catatanPPSPMTerbuka(b);
   const infoBaris: [string, React.ReactNode][] = [
     ["Kegiatan", b.kegiatan],
     ["Tim · tujuan", `${b.tim} · ${b.tujuan}`],
@@ -80,10 +82,10 @@ export function TampilanDetail({ id }: { id: string }) {
             <LencanaStatus status={b.status} />
           </header>
           <IndikatorLangkah berkas={b} />
-          {(info.kembaliSaatPenerimaan > 0 || info.kembaliHasilPemeriksaan > 0) && (
+          {info.kembali.penerimaan + info.kembali.ppk + info.kembali.ppspm > 0 && (
             <p className="text-sm text-muted-foreground">
-              Dikembalikan: {info.kembaliSaatPenerimaan} kali saat penerimaan,{" "}
-              {info.kembaliHasilPemeriksaan} kali hasil pemeriksaan PPK.
+              Dikembalikan: {info.kembali.penerimaan} kali saat pemeriksaan kelengkapan,{" "}
+              {info.kembali.ppk} kali oleh PPK, {info.kembali.ppspm} kali oleh PPSPM.
             </p>
           )}
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -97,7 +99,21 @@ export function TampilanDetail({ id }: { id: string }) {
 
           <PanelAksi berkas={b} />
 
+          <Bagian judul="Pemeriksaan kelengkapan oleh Tim Administrasi">
+            <ChecklistKelengkapan
+              nilai={b.kelengkapan}
+              bisaUbah={panel.ubahKelengkapan}
+              onPilih={(kode, nilai) => kirim({ jenis: "isiKelengkapan", id: b.id, kode, nilai })}
+            />
+          </Bagian>
+
           <Bagian judul="Pemeriksaan dokumen oleh PPK">
+            {catatanPPSPM && (
+              <div className="my-1 rounded-lg bg-status-ppspm-latar p-3 text-sm text-status-ppspm">
+                <p className="font-medium">Catatan PPSPM saat mengembalikan berkas</p>
+                <p>{catatanPPSPM}</p>
+              </div>
+            )}
             <ChecklistPemeriksaan
               nilai={b.pemeriksaan}
               bisaUbah={panel.ubahPemeriksaan}
@@ -105,14 +121,6 @@ export function TampilanDetail({ id }: { id: string }) {
               onCatatan={(kode, catatan) =>
                 kirim({ jenis: "isiPemeriksaan", id: b.id, kode, catatan })
               }
-            />
-          </Bagian>
-
-          <Bagian judul="Kelengkapan berkas saat penerimaan">
-            <ChecklistKelengkapan
-              nilai={b.kelengkapan}
-              bisaUbah={panel.ubahKelengkapan}
-              onPilih={(kode, nilai) => kirim({ jenis: "isiKelengkapan", id: b.id, kode, nilai })}
             />
           </Bagian>
 

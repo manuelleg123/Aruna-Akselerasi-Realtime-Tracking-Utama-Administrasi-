@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { KODE_KELENGKAPAN, type KodeKelengkapan } from "@/lib/alur/tipe";
 
-const nilaiKelengkapan = z.enum(["ada", "tidak", "na"]).nullable();
-
-/** Form serah terima berkas. Dipakai form (klien) dan aksi (nanti server action). */
+/**
+ * Form serah terima berkas: hanya data berkas. Kelengkapan diperiksa sesudahnya
+ * di detail berkas. Dipakai form (klien) dan aksi (nanti server action).
+ */
 export const skemaSerahTerima = z
   .object({
     pelaksana: z.string().trim().min(1, "Pilih pelaksana perjalanan dinas."),
@@ -17,12 +17,6 @@ export const skemaSerahTerima = z
     mulai: z.iso.date("Tanggal mulai wajib diisi."),
     selesai: z.iso.date("Tanggal surat tugas berakhir wajib diisi."),
     penyerah: z.string().trim().max(120, "Nama penyerah maksimal 120 karakter."),
-    kelengkapan: z.object(
-      Object.fromEntries(KODE_KELENGKAPAN.map((k) => [k, nilaiKelengkapan])) as Record<
-        KodeKelengkapan,
-        typeof nilaiKelengkapan
-      >,
-    ),
   })
   .refine((d) => d.mulai <= d.selesai, {
     path: ["selesai"],

@@ -4,10 +4,12 @@ import { LencanaStatus } from "@/components/alur/lencana-status";
 import type { BerkasDenganInfo } from "@/lib/data/kueri";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 
-/** Register dalam bentuk kartu untuk layar kecil (tabel terlalu lebar di ponsel). */
+/** Register dalam bentuk kartu untuk layar kecil (tabel terlalu lebar di ponsel), halaman yang sama dengan tabel. */
 export function KartuRegister({ data }: { data: BerkasDenganInfo[] }) {
   if (data.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Tidak ada berkas yang cocok.</p>;
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">Tidak ada berkas yang cocok.</p>
+    );
   }
   return (
     <ul className="flex flex-col gap-3">

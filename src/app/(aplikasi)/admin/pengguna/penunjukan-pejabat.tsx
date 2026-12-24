@@ -17,21 +17,34 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { BATAS_ADMIN, LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
+import {
+  BATAS_ADMIN,
+  JABATAN,
+  LABEL_ADMIN,
+  LABEL_JABATAN as LABEL,
+  LABEL_ROLE,
+  type Jabatan,
+} from "@/lib/alur/akses";
 import { denganTitik } from "@/lib/alur/status";
 
-type Jabatan = "ppk" | "bendahara";
-const LABEL: Record<Jabatan, string> = { ppk: "PPK", bendahara: "Bendahara" };
+/** Tahap yang berhenti bila jabatannya kosong. */
+const AKIBAT_KOSONG: Record<Jabatan, string> = {
+  ppk: "pemeriksaan PPK",
+  ppspm: "penerbitan SPM",
+  bendahara: "pembayaran dan penyelesaian SPJ",
+};
 
 /**
- * Penunjukan PPK dan Bendahara dari pengguna pengelola keuangan. Mengganti
- * pejabat yang sudah ada meminta konfirmasi yang menyebut nama keduanya.
+ * Penunjukan PPK, PPSPM, dan Bendahara dari pengguna pengelola keuangan,
+ * masing-masing satu orang dan tidak boleh dirangkap. Mengganti pejabat yang
+ * sudah ada meminta konfirmasi yang menyebut nama keduanya.
  */
 export function PenunjukanPejabat() {
   const { data, kirim } = useDataAruna();
   const [usulan, setUsulan] = useState<{ jabatan: Jabatan; id: string | null } | null>(null);
   const pengelola = data.pengguna.filter((u) => u.role === "pengelola");
   const pejabat = (j: Jabatan) => data.pengguna.find((u) => u[j]);
+  const kosong = JABATAN.filter((j) => !pejabat(j));
 
   const pilih = (jabatan: Jabatan, id: string | null) => {
     const lama = pejabat(jabatan);
@@ -44,8 +57,8 @@ export function PenunjukanPejabat() {
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(["ppk", "bendahara"] as const).map((j) => (
+      <div className="grid gap-4 sm:grid-cols-3">
+        {JABATAN.map((j) => (
           <Field key={j}>
             <FieldLabel htmlFor={`tunjuk-${j}`}>{LABEL[j]}</FieldLabel>
             <NativeSelect
@@ -55,19 +68,23 @@ export function PenunjukanPejabat() {
               className="w-full"
             >
               <NativeSelectOption value="">Belum ditunjuk</NativeSelectOption>
-              {pengelola.map((u) => (
-                <NativeSelectOption key={u.id} value={u.id}>
-                  {u.nama}
-                </NativeSelectOption>
-              ))}
+              {pengelola.map((u) => {
+                const rangkap = JABATAN.find((x) => x !== j && u[x]);
+                return (
+                  <NativeSelectOption key={u.id} value={u.id} disabled={!!rangkap}>
+                    {u.nama}
+                    {rangkap && ` (${LABEL[rangkap]})`}
+                  </NativeSelectOption>
+                );
+              })}
             </NativeSelect>
           </Field>
         ))}
       </div>
-      {(!pejabat("ppk") || !pejabat("bendahara")) && (
+      {kosong.length > 0 && (
         <p className="text-sm font-medium text-destructive">
-          Ada jabatan yang belum ditunjuk. Pemeriksaan PPK atau penyelesaian SPJ tidak bisa
-          dilakukan sampai pejabatnya ditunjuk.
+          {kosong.map((j) => LABEL[j]).join(", ")} belum ditunjuk. Berkas tidak bisa melewati{" "}
+          {kosong.map((j) => AKIBAT_KOSONG[j]).join(", ")} sampai pejabatnya ditunjuk.
         </p>
       )}
 
@@ -75,7 +92,9 @@ export function PenunjukanPejabat() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {baru ? `Ganti ${LABEL[usulan!.jabatan]}?` : `Kosongkan ${usulan && LABEL[usulan.jabatan]}?`}
+              {baru
+                ? `Ganti ${LABEL[usulan!.jabatan]}?`
+                : `Kosongkan ${usulan && LABEL[usulan.jabatan]}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {baru
