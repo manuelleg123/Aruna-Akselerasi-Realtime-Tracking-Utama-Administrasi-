@@ -16,6 +16,15 @@ export const LABEL_MENU: Record<KunciMenu, string> = {
   admin: "Panel Admin",
 };
 
+/** Jabatan yang ditunjuk dari pengguna Pengelola keuangan: satu orang per jabatan, tidak boleh dirangkap. */
+export const JABATAN = ["ppk", "ppspm", "bendahara"] as const;
+export type Jabatan = (typeof JABATAN)[number];
+export const LABEL_JABATAN: Record<Jabatan, string> = {
+  ppk: "PPK",
+  ppspm: "PPSPM",
+  bendahara: "Bendahara",
+};
+
 /** Label penunjukan Administrator (bukan role). */
 export const LABEL_ADMIN = "Administrator";
 

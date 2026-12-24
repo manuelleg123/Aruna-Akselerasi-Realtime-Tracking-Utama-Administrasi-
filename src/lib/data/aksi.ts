@@ -1,18 +1,21 @@
 import {
   BATAS_ADMIN,
   bolehBuka,
+  JABATAN,
+  LABEL_JABATAN,
+  type Jabatan,
   LABEL_ADMIN,
   LABEL_MENU,
   LABEL_ROLE,
   MENU_TERKUNCI,
 } from "@/lib/alur/akses";
-import { panelAksi, type JenisAksiBerkas } from "@/lib/alur/aksi";
+import { panelAksi, timAdministrasi, type JenisAksiBerkas } from "@/lib/alur/aksi";
 import {
   butirBelumDilampirkan,
   butirPerbaikan,
-  kelengkapanKurang,
-  kelengkapanLengkap,
+  kelengkapanKosong,
   pemeriksaanKosong,
+  siapkanKelengkapanUlang,
   siapkanPemeriksaanUlang,
 } from "@/lib/alur/checklist";
 import { daftarPelaksana } from "@/lib/alur/lacak";
@@ -41,8 +44,9 @@ import { skemaSerahTerima, type InputSerahTerima } from "@/lib/validasi/serah-te
  * dengan yang nanti dilakukan server action di backend.
  */
 export type Aksi =
-  | { jenis: "serahTerima"; hasil: "terima" | "kembalikan"; input: InputSerahTerima }
-  | { jenis: "berkas"; id: string; aksi: JenisAksiBerkas }
+  | { jenis: "serahTerima"; input: InputSerahTerima }
+  /** `catatan` wajib untuk "kembalikanPPSPM". */
+  | { jenis: "berkas"; id: string; aksi: JenisAksiBerkas; catatan?: string }
   | {
       jenis: "isiPemeriksaan";
       id: string;
@@ -55,7 +59,7 @@ export type Aksi =
   | { jenis: "tambahPengguna"; input: InputPengguna }
   | { jenis: "ubahRole"; id: string; role: Role }
   | { jenis: "ubahTim"; id: string; tim: Tim | "" }
-  | { jenis: "tunjuk"; jabatan: "ppk" | "bendahara"; id: string | null }
+  | { jenis: "tunjuk"; jabatan: Jabatan; id: string | null }
   | { jenis: "tunjukAdmin"; id: string }
   | { jenis: "lepasAdmin"; id: string }
   | { jenis: "ubahAkses"; role: RoleDiatur; menu: KunciMenu; boleh: boolean };
@@ -67,8 +71,6 @@ export type HasilAksi =
 export type KonteksAksi = { oleh: Pengguna; waktu: string };
 
 const gagal = (pesan: string): HasilAksi => ({ ok: false, pesan });
-
-const LABEL_JABATAN = { ppk: "PPK", bendahara: "Bendahara" } as const;
 
 function ubahBerkas(data: DataAruna, id: string, ubah: (b: Berkas) => Berkas): DataAruna {
   return { ...data, berkas: data.berkas.map((b) => (b.id === id ? ubah(b) : b)) };
@@ -109,34 +111,17 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       if (!bolehBuka(oleh, data.hakAkses, "serah-terima")) {
         return gagal(`Anda tidak punya akses ke menu ${LABEL_MENU["serah-terima"]}.`);
       }
+      if (!timAdministrasi(oleh)) {
+        return gagal(
+          "Serah terima dicatat Tim Administrasi (Pengelola keuangan atau Kasubbag Umum).",
+        );
+      }
       const cek = skemaSerahTerima.safeParse(aksi.input);
       if (!cek.success) return gagal(cek.error.issues[0]?.message ?? "Data belum lengkap.");
       const input = cek.data;
-      const terima = aksi.hasil === "terima";
-      if (terima && !kelengkapanLengkap(input.kelengkapan)) {
-        return gagal("Berkas hanya bisa diterima bila semua butir ada atau tidak berlaku.");
-      }
-      if (!terima && !kelengkapanKurang(input.kelengkapan)) {
-        return gagal("Tandai butir yang tidak ada sebelum mengembalikan berkas.");
-      }
       const id = `SPJ-26-${String(data.urutBerkas).padStart(3, "0")}`;
       const tim = daftarPelaksana(data).find((p) => p.nama === input.pelaksana)?.tim ?? "Umum";
       const penyerah = input.penyerah || input.pelaksana;
-      const entri: EntriRiwayat = terima
-        ? {
-            waktu,
-            jenis: "diterima",
-            oleh: oleh.nama,
-            keterangan: `Diserahkan oleh ${denganTitik(penyerah)} Kelengkapan berkas lengkap.`,
-          }
-        : {
-            waktu,
-            jenis: "dikembalikan",
-            oleh: oleh.nama,
-            tahap: "penerimaan",
-            keterangan: `Diserahkan oleh ${denganTitik(penyerah)} Berkas belum lengkap.`,
-            butir: butirBelumDilampirkan(input.kelengkapan),
-          };
       const berkas: Berkas = {
         id,
         pelaksana: input.pelaksana,
@@ -148,15 +133,22 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
         tujuan: input.tujuan,
         penyerah,
         penerima: oleh.nama,
-        status: entri.jenis as KodeStatus,
-        kelengkapan: { ...input.kelengkapan },
+        status: "diterima",
+        kelengkapan: kelengkapanKosong(),
         pemeriksaan: pemeriksaanKosong(),
-        riwayat: [entri],
+        riwayat: [
+          {
+            waktu,
+            jenis: "diterima",
+            oleh: oleh.nama,
+            keterangan: `Diserahkan oleh ${denganTitik(penyerah)}`,
+          },
+        ],
       };
       return {
         ok: true,
         data: { ...data, berkas: [...data.berkas, berkas], urutBerkas: data.urutBerkas + 1 },
-        pesan: terima ? `${id} diterima, diteruskan ke PPK` : `${id} tercatat dan dikembalikan`,
+        pesan: `${id} diterima. Periksa kelengkapannya.`,
         idBerkas: id,
       };
     }
@@ -169,62 +161,86 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       if (!tombol.aktif) return gagal("Lengkapi checklist terlebih dahulu.");
 
       const dasar = { waktu, oleh: oleh.nama };
+      const maju = (jenis: Exclude<KodeStatus, "dikembalikan">, keterangan?: string) =>
+        catat(berkas, { ...dasar, jenis, ...(keterangan && { keterangan }) });
       let baru: Berkas;
       let pesan: string;
       switch (aksi.aksi) {
-        case "periksa":
-          baru = catat(berkas, { ...dasar, jenis: "diperiksa" });
+        case "periksaKelengkapan":
+          baru = maju("diperiksa");
           pesan = `Status: ${LABEL_STATUS.diperiksa}`;
           break;
-        case "lengkap":
-          baru = catat(berkas, {
-            ...dasar,
-            jenis: "lengkap",
-            keterangan: "Seluruh butir pemeriksaan sesuai",
-          });
-          pesan = "Berkas dinyatakan lengkap";
+        case "teruskanPPK":
+          baru = maju("diteruskan_ppk", "Kelengkapan berkas lengkap.");
+          pesan = "Berkas lengkap, diteruskan ke PPK";
           break;
-        case "kembalikan": {
-          const butir = butirPerbaikan(berkas.pemeriksaan);
-          baru = catat(berkas, { ...dasar, jenis: "dikembalikan", tahap: "pemeriksaan", butir });
-          pesan = `Dikembalikan dengan ${butir.length} catatan pemeriksaan`;
-          break;
-        }
-        case "terimaUlang":
-          baru = catat(
-            { ...berkas, pemeriksaan: siapkanPemeriksaanUlang(berkas.pemeriksaan) },
-            {
-              ...dasar,
-              jenis: "ulang",
-              keterangan: `Diserahkan ulang oleh ${denganTitik(berkas.pelaksana)} Kelengkapan berkas lengkap.`,
-            },
-          );
-          pesan = "Serah terima ulang tercatat, diteruskan ke PPK";
-          break;
-        case "masihKurang":
+        case "kembalikanKelengkapan": {
+          const butir = butirBelumDilampirkan(berkas.kelengkapan);
           baru = catat(berkas, {
             ...dasar,
             jenis: "dikembalikan",
             tahap: "penerimaan",
-            keterangan: "Diserahkan ulang, berkas masih belum lengkap.",
-            butir: butirBelumDilampirkan(berkas.kelengkapan),
+            keterangan: "Berkas belum lengkap.",
+            butir,
           });
-          pesan = "Berkas dikembalikan, kekurangan tercatat";
+          pesan = `Dikembalikan dengan ${butir.length} kekurangan`;
           break;
-        case "bayar":
+        }
+        case "terimaUlang":
+          baru = catat(
+            {
+              ...berkas,
+              kelengkapan: siapkanKelengkapanUlang(berkas.kelengkapan),
+              pemeriksaan: siapkanPemeriksaanUlang(berkas.pemeriksaan),
+            },
+            {
+              ...dasar,
+              jenis: "ulang",
+              keterangan: `Diserahkan ulang oleh ${denganTitik(berkas.pelaksana)}`,
+            },
+          );
+          pesan = "Serah ulang tercatat. Periksa lagi kelengkapannya.";
+          break;
+        case "terimaPPK":
+          baru = maju("diperiksa_ppk");
+          pesan = `Status: ${LABEL_STATUS.diperiksa_ppk}`;
+          break;
+        case "teruskanPPSPM":
+          baru = maju("diteruskan_ppspm", "Seluruh butir pemeriksaan PPK sesuai.");
+          pesan = "Lolos pemeriksaan PPK, diteruskan ke PPSPM";
+          break;
+        case "kembalikanPPK": {
+          const butir = butirPerbaikan(berkas.pemeriksaan);
+          baru = catat(berkas, { ...dasar, jenis: "dikembalikan", tahap: "ppk", butir });
+          pesan = `Dikembalikan dengan ${butir.length} catatan pemeriksaan`;
+          break;
+        }
+        case "terimaPPSPM":
+          baru = maju("penerbitan_spm");
+          pesan = `Status: ${LABEL_STATUS.penerbitan_spm}`;
+          break;
+        case "teruskanBendahara":
+          baru = maju("diteruskan_bendahara", "SPM terbit.");
+          pesan = "SPM terbit, diteruskan ke Bendahara";
+          break;
+        case "kembalikanPPSPM": {
+          const catatan = aksi.catatan?.trim();
+          if (!catatan) return gagal("Tulis catatan untuk pelaksana sebelum mengembalikan berkas.");
           baru = catat(berkas, {
             ...dasar,
-            jenis: "bayar",
-            keterangan: "Diteruskan untuk proses pembayaran",
+            jenis: "dikembalikan",
+            tahap: "ppspm",
+            keterangan: catatan,
           });
-          pesan = "Diteruskan ke proses pembayaran";
+          pesan = "Dikembalikan ke pelaksana dengan catatan PPSPM";
+          break;
+        }
+        case "terimaBendahara":
+          baru = maju("proses_pembayaran");
+          pesan = `Status: ${LABEL_STATUS.proses_pembayaran}`;
           break;
         case "selesai":
-          baru = catat(berkas, {
-            ...dasar,
-            jenis: "selesai",
-            keterangan: "Pembayaran selesai, dinyatakan oleh Bendahara",
-          });
+          baru = maju("selesai", "Pembayaran selesai, dinyatakan oleh Bendahara.");
           pesan = "SPJ dinyatakan selesai";
           break;
       }
@@ -235,7 +251,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       const berkas = data.berkas.find((b) => b.id === aksi.id);
       if (!berkas) return gagal("Berkas tidak ditemukan.");
       if (!panelAksi(oleh, berkas).ubahPemeriksaan) {
-        return gagal("Pemeriksaan dokumen dilakukan oleh PPK.");
+        return gagal("Pemeriksaan dokumen dilakukan oleh PPK saat berkas berstatus Diperiksa PPK.");
       }
       return {
         ok: true,
@@ -261,7 +277,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       const berkas = data.berkas.find((b) => b.id === aksi.id);
       if (!berkas) return gagal("Berkas tidak ditemukan.");
       if (!panelAksi(oleh, berkas).ubahKelengkapan) {
-        return gagal("Anda tidak berhak mengubah kelengkapan berkas ini.");
+        return gagal("Kelengkapan diperiksa Tim Administrasi saat berkas berstatus Diperiksa.");
       }
       return {
         ok: true,
@@ -333,16 +349,13 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       if (butuhTim && !tim) {
         return gagal("Isi tim pengguna ini dulu: Pelaksana dan PJ kegiatan wajib punya tim.");
       }
-      const lepas = aksi.role !== "pengelola" ? (["ppk", "bendahara"] as const).filter((f) => u[f]) : [];
-      const hasil = ubahPengguna(data, u.id, (x) => {
-        return {
-          ...tanpa(x, "ppk", "bendahara", "tim"),
-          role: aksi.role,
-          ...(tim && { tim }),
-          ...(aksi.role === "pengelola" && x.ppk && { ppk: true }),
-          ...(aksi.role === "pengelola" && x.bendahara && { bendahara: true }),
-        };
-      });
+      // Penunjukan PPK, PPSPM, dan Bendahara hanya untuk Pengelola keuangan.
+      const lepas = aksi.role !== "pengelola" ? JABATAN.filter((j) => u[j]) : [];
+      const hasil = ubahPengguna(data, u.id, (x) => ({
+        ...tanpa(x, "tim", ...lepas),
+        role: aksi.role,
+        ...(tim && { tim }),
+      }));
       return {
         ok: true,
         data: hasil,
@@ -370,13 +383,19 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     case "tunjuk": {
       if (!oleh.admin) return gagal("Hanya Administrator yang bisa menunjuk pejabat.");
       const { jabatan } = aksi;
-      const lain = jabatan === "ppk" ? "bendahara" : "ppk";
       const baru = aksi.id ? data.pengguna.find((u) => u.id === aksi.id) : undefined;
       if (aksi.id && !baru) return gagal("Pengguna tidak ditemukan.");
       if (baru && baru.role !== "pengelola") {
-        return gagal(`${LABEL_JABATAN[jabatan]} dipilih dari pengguna dengan role Pengelola keuangan.`);
+        return gagal(
+          `${LABEL_JABATAN[jabatan]} dipilih dari pengguna dengan role Pengelola keuangan.`,
+        );
       }
-      if (baru?.[lain]) return gagal("PPK dan Bendahara tidak boleh orang yang sama.");
+      const rangkap = baru && JABATAN.find((j) => j !== jabatan && baru[j]);
+      if (rangkap) {
+        return gagal(
+          `PPK, PPSPM, dan Bendahara harus tiga orang berbeda. ${namaPendek(baru.nama)} sudah ditunjuk sebagai ${LABEL_JABATAN[rangkap]}.`,
+        );
+      }
       return {
         ok: true,
         data: {
@@ -402,7 +421,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
           `${LABEL_ADMIN} paling banyak ${BATAS_ADMIN} orang: ${denganTitik(admin.map((x) => x.nama).join(" dan "))} Lepas salah satu dulu.`,
         );
       }
-      // PPK atau Bendahara boleh merangkap admin (keputusan 23 Des 2026).
+      // PPK, PPSPM, atau Bendahara boleh merangkap admin (keputusan 23 Des 2026).
       return {
         ok: true,
         data: ubahPengguna(data, u.id, (x) => ({ ...x, admin: true })),
@@ -416,7 +435,8 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       if (!u) return gagal("Pengguna tidak ditemukan.");
       if (!u.admin) return { ok: true, data, pesan: null };
       // Karena admin tidak bisa melepas dirinya sendiri, selalu tersisa minimal 1 admin.
-      if (u.id === oleh.id) return gagal(`Anda tidak bisa melepas penunjukan ${LABEL_ADMIN} Anda sendiri.`);
+      if (u.id === oleh.id)
+        return gagal(`Anda tidak bisa melepas penunjukan ${LABEL_ADMIN} Anda sendiri.`);
       return {
         ok: true,
         data: ubahPengguna(data, u.id, (x) => tanpa(x, "admin")),
@@ -427,7 +447,8 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
     case "ubahAkses": {
       if (!oleh.admin) return gagal("Hanya Administrator yang bisa mengubah hak akses.");
       if (aksi.menu === MENU_TERKUNCI) return gagal("Lacak SPJ selalu terbuka untuk semua role.");
-      if (aksi.menu === "admin") return gagal(`Menu ${LABEL_MENU.admin} hanya untuk Administrator.`);
+      if (aksi.menu === "admin")
+        return gagal(`Menu ${LABEL_MENU.admin} hanya untuk Administrator.`);
       const lama = data.hakAkses[aksi.role];
       const baru = aksi.boleh
         ? [...new Set([...lama, aksi.menu])]

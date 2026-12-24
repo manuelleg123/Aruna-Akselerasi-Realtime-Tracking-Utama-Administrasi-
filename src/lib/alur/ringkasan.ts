@@ -1,7 +1,17 @@
 import { labelButirKelengkapan } from "./checklist";
-import { entriTerakhir, posisiBerkas, riwayatStatus, STATUS_LOLOS } from "./status";
-import { KODE_STATUS, type Berkas, type EntriRiwayat, type KodeStatus } from "./tipe";
+import { entriTerakhir, posisiBerkas, riwayatStatus, STATUS_LOLOS_PPK } from "./status";
+import { tertahan, type Perhatian } from "./tahap";
+import {
+  KODE_STATUS,
+  TAHAP_KEMBALI,
+  type Berkas,
+  type EntriRiwayat,
+  type KodeStatus,
+  type Tahap,
+} from "./tipe";
 import { batasPemasukan, hariKerjaAntara, hariTerlambat } from "./waktu";
+
+export { BATAS_TAHAP, tertahan, type Perhatian } from "./tahap";
 
 export type InfoBerkas = {
   /** Waktu serah terima pertama. */
@@ -11,24 +21,29 @@ export type InfoBerkas = {
   /** Hari kerja keterlambatan penyerahan pertama. 0 = tepat waktu. */
   terlambat: number;
   terakhir: EntriRiwayat;
-  /** Hasil pemeriksaan PPK pertama: true = langsung lengkap, null = belum ada hasil. */
+  /** Hasil pemeriksaan PPK pertama: true = langsung diteruskan ke PPSPM, null = belum ada hasil. */
   lolosPertama: boolean | null;
-  /** Berkas lengkap saat pertama diserahkan (tidak dikembalikan saat penerimaan). */
-  lengkapSaatDiserahkan: boolean;
-  /** Hari kerja dari diserahkan sampai dinyatakan lengkap. null = belum lengkap. */
+  /**
+   * Hasil pemeriksaan kelengkapan pertama: true = langsung diteruskan ke PPK,
+   * false = dikembalikan, null = belum ada hasil.
+   */
+  lengkapSaatDiserahkan: boolean | null;
+  /** Hari kerja dari diserahkan sampai lolos pemeriksaan PPK. null = belum lolos. */
   lamaPenyelesaian: number | null;
-  kembaliSaatPenerimaan: number;
-  kembaliHasilPemeriksaan: number;
+  /** Jumlah pengembalian menurut asalnya. */
+  kembali: Record<Tahap, number>;
   posisi: string;
 };
+
+const hasilKe = (daftar: EntriRiwayat[], lolos: KodeStatus, tahap: Tahap) =>
+  daftar.find((e) => e.jenis === lolos || (e.jenis === "dikembalikan" && e.tahap === tahap));
 
 export function infoBerkas(berkas: Berkas): InfoBerkas {
   const daftar = riwayatStatus(berkas);
   const pertama = daftar[0];
-  const hasilPertama = daftar.find(
-    (e) => e.jenis === "lengkap" || (e.jenis === "dikembalikan" && e.tahap === "pemeriksaan"),
-  );
-  const lengkap = daftar.find((e) => e.jenis === "lengkap");
+  const hasilPPK = hasilKe(daftar, "diteruskan_ppspm", "ppk");
+  const hasilKelengkapan = hasilKe(daftar, "diteruskan_ppk", "penerimaan");
+  const lolosPPK = daftar.find((e) => e.jenis === "diteruskan_ppspm");
   const kembali = daftar.filter((e) => e.jenis === "dikembalikan");
 
   return {
@@ -36,42 +51,14 @@ export function infoBerkas(berkas: Berkas): InfoBerkas {
     batas: batasPemasukan(berkas.selesai),
     terlambat: hariTerlambat(berkas.selesai, pertama.waktu),
     terakhir: entriTerakhir(berkas),
-    lolosPertama: hasilPertama ? hasilPertama.jenis === "lengkap" : null,
-    lengkapSaatDiserahkan: pertama.jenis !== "dikembalikan",
-    lamaPenyelesaian: lengkap ? hariKerjaAntara(pertama.waktu, lengkap.waktu) : null,
-    kembaliSaatPenerimaan: kembali.filter((e) => e.tahap === "penerimaan").length,
-    kembaliHasilPemeriksaan: kembali.filter((e) => e.tahap !== "penerimaan").length,
+    lolosPertama: hasilPPK ? hasilPPK.jenis === "diteruskan_ppspm" : null,
+    lengkapSaatDiserahkan: hasilKelengkapan ? hasilKelengkapan.jenis === "diteruskan_ppk" : null,
+    lamaPenyelesaian: lolosPPK ? hariKerjaAntara(pertama.waktu, lolosPPK.waktu) : null,
+    kembali: Object.fromEntries(
+      TAHAP_KEMBALI.map((t) => [t, kembali.filter((e) => e.tahap === t).length]),
+    ) as Record<Tahap, number>,
     posisi: posisiBerkas(berkas),
   };
-}
-
-/** Ambang contoh "perlu perhatian", dalam hari kerja di satu tahap. */
-export const AMBANG_PERHATIAN = { pengelola: 2, pelaksana: 3 } as const;
-
-/** Alasan berkas perlu ditindaklanjuti, atau null bila masih wajar. */
-export type Perhatian = { berkas: Berkas; alasan: string; hari: number };
-
-/**
- * Berkas yang tertahan melewati ambang, dengan lama tertahan dalam hari kerja
- * sejak langkah terakhirnya. null bila tidak perlu perhatian.
- */
-export function tertahan(berkas: Berkas, sekarang: string | Date): Perhatian | null {
-  const n = hariKerjaAntara(entriTerakhir(berkas).waktu, sekarang);
-  const { pengelola, pelaksana } = AMBANG_PERHATIAN;
-  const jadi = (alasan: string) => ({ berkas, alasan, hari: n });
-  switch (berkas.status) {
-    case "diterima":
-    case "ulang":
-      return n > pengelola ? jadi(`Menunggu pemeriksaan PPK ${n} hari kerja`) : null;
-    case "diperiksa":
-      return n > pengelola ? jadi(`Pemeriksaan PPK berjalan ${n} hari kerja`) : null;
-    case "dikembalikan":
-      return n > pelaksana ? jadi(`Belum diserahkan ulang ${n} hari kerja`) : null;
-    case "lengkap":
-      return n > pengelola ? jadi(`Lengkap, belum diteruskan ${n} hari kerja`) : null;
-    default:
-      return null;
-  }
 }
 
 export function perluPerhatian(berkas: Berkas, sekarang: string | Date): string | null {
@@ -113,7 +100,8 @@ export type RingkasanDashboard = {
   perKegiatan: {
     kegiatan: string;
     berkas: number;
-    lengkap: number;
+    /** Status Diteruskan ke PPSPM sampai Selesai. */
+    lolosPPK: number;
     dikembalikan: number;
     terlambat: number;
   }[];
@@ -127,9 +115,8 @@ export function ringkasDashboard(
   const ambil = (b: Berkas) => info.get(b.id)!;
 
   const diperiksa = semua.filter((b) => ambil(b).lolosPertama !== null);
-  const lama = semua
-    .map((b) => ambil(b).lamaPenyelesaian)
-    .filter((n): n is number => n !== null);
+  const dicekKelengkapan = semua.filter((b) => ambil(b).lengkapSaatDiserahkan !== null);
+  const lama = semua.map((b) => ambil(b).lamaPenyelesaian).filter((n): n is number => n !== null);
 
   const kekurangan = new Map<string, number>();
   for (const b of semua) {
@@ -145,15 +132,15 @@ export function ringkasDashboard(
 
   return {
     totalBerkas: semua.length,
-    berkasBerjalan: semua.filter((b) => !STATUS_LOLOS.includes(b.status)).length,
+    berkasBerjalan: semua.filter((b) => b.status !== "selesai").length,
     perhatian: daftarPerhatian(semua, sekarang),
     lolosPertama: {
       jumlah: diperiksa.filter((b) => ambil(b).lolosPertama).length,
       dari: diperiksa.length,
     },
     lengkapSaatDiserahkan: {
-      jumlah: semua.filter((b) => ambil(b).lengkapSaatDiserahkan).length,
-      dari: semua.length,
+      jumlah: dicekKelengkapan.filter((b) => ambil(b).lengkapSaatDiserahkan).length,
+      dari: dicekKelengkapan.length,
     },
     tepatWaktu: {
       jumlah: semua.filter((b) => ambil(b).terlambat === 0).length,
@@ -175,7 +162,7 @@ export function ringkasDashboard(
       return {
         kegiatan: k,
         berkas: daftar.length,
-        lengkap: daftar.filter((b) => STATUS_LOLOS.includes(b.status)).length,
+        lolosPPK: daftar.filter((b) => STATUS_LOLOS_PPK.includes(b.status)).length,
         dikembalikan: daftar.filter((b) => b.status === "dikembalikan").length,
         terlambat: daftar.filter((b) => ambil(b).terlambat > 0).length,
       };

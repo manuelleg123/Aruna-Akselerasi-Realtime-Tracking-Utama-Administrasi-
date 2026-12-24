@@ -2,11 +2,16 @@
 
 import {
   createColumnHelper,
+  createPaginatedRowModel,
   createSortedRowModel,
+  rowPaginationFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
+  sortFn_basic,
+  sortFn_text,
   tableFeatures,
   useTable,
+  type ReactTable,
 } from "@tanstack/react-table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,14 +25,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { KODE_STATUS } from "@/lib/alur/tipe";
 import type { BerkasDenganInfo } from "@/lib/data/kueri";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 
 // Fitur dan kolom di level modul agar stabil antar-render (syarat TanStack v9).
 const features = tableFeatures({
   rowSortingFeature,
+  rowPaginationFeature,
   sortedRowModel: createSortedRowModel(),
-  sortFns: { alphanumeric: sortFn_alphanumeric },
+  paginatedRowModel: createPaginatedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic, text: sortFn_text },
 });
 
 const kolom = createColumnHelper<typeof features, BerkasDenganInfo>();
@@ -47,9 +55,10 @@ const columns = kolom.columns([
       </Link>
     ),
   }),
-  kolom.display({
+  kolom.accessor("berkas.pelaksana", {
     id: "pelaksana",
     header: "Pelaksana",
+    sortFn: "text",
     cell: ({ row: { original: r } }) => (
       <>
         {r.berkas.pelaksana}
@@ -57,9 +66,10 @@ const columns = kolom.columns([
       </>
     ),
   }),
-  kolom.display({
+  kolom.accessor("berkas.kegiatan", {
     id: "kegiatan",
     header: "Kegiatan",
+    sortFn: "text",
     cell: ({ row: { original: r } }) => (
       <>
         {r.berkas.kegiatan}
@@ -82,24 +92,43 @@ const columns = kolom.columns([
   kolom.accessor("info.terlambat", {
     id: "kepatuhan",
     header: "Kepatuhan",
-    enableSorting: false,
+    sortFn: "basic",
     cell: (c) => <Kepatuhan terlambat={c.getValue()} />,
   }),
-  kolom.accessor("berkas.status", {
+  // Diurutkan menurut urutan alur, bukan abjad label.
+  kolom.accessor((r) => KODE_STATUS.indexOf(r.berkas.status), {
     id: "status",
     header: "Status",
-    enableSorting: false,
-    cell: (c) => <LencanaStatus status={c.getValue()} />,
+    sortFn: "basic",
+    sortDescFirst: false,
+    cell: ({ row: { original: r } }) => <LencanaStatus status={r.berkas.status} />,
   }),
-  kolom.accessor("info.posisi", { id: "posisi", header: "Posisi", enableSorting: false }),
+  kolom.accessor("info.posisi", { id: "posisi", header: "Posisi", sortFn: "text" }),
 ]);
 
 const TANDA_URUT = { asc: " ▲", desc: " ▼" } as const;
 
-/** Tabel register. Klik baris membuka detail berkas. */
-export function TabelRegister({ data }: { data: BerkasDenganInfo[] }) {
+export type TabelBerkas = ReactTable<typeof features, BerkasDenganInfo>;
+
+/**
+ * Tabel berkas berhalaman. `data` sudah tersaring dan urut terbaru di atas;
+ * pengurutan dan halaman berlaku untuk semua berkas, bukan hanya yang tampil.
+ * Halaman kembali ke 1 bila data (pencarian, saringan) atau urutan berubah.
+ * `data` harus stabil (useMemo), agar halaman tidak terus kembali ke 1.
+ */
+export function useTabelBerkas(data: BerkasDenganInfo[]): TabelBerkas {
+  return useTable({
+    features,
+    columns,
+    data,
+    getRowId: (r) => r.berkas.id,
+    initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+  });
+}
+
+/** Tabel register untuk halaman aktif. Klik baris membuka detail berkas. */
+export function TabelRegister({ table }: { table: TabelBerkas }) {
   const router = useRouter();
-  const table = useTable({ features, columns, data, getRowId: (r) => r.berkas.id });
   const baris = table.getRowModel().rows;
 
   return (
@@ -110,11 +139,16 @@ export function TabelRegister({ data }: { data: BerkasDenganInfo[] }) {
             {grup.headers.map((header) => {
               const arah = header.column.getIsSorted();
               return (
-                <TableHead key={header.id}>
+                <TableHead
+                  key={header.id}
+                  aria-sort={
+                    arah === "asc" ? "ascending" : arah === "desc" ? "descending" : undefined
+                  }
+                >
                   {header.column.getCanSort() ? (
                     <button
                       type="button"
-                      className="font-medium hover:underline"
+                      className="font-medium whitespace-nowrap hover:underline"
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       <table.FlexRender header={header} />

@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,8 +13,10 @@ import { Wadah } from "@/components/wadah";
 import { LABEL_STATUS } from "@/lib/alur/status";
 import { KODE_STATUS, type KodeStatus } from "@/lib/alur/tipe";
 import { ambilDaftarBerkas } from "@/lib/data/kueri";
+import { PILIHAN_PER_HALAMAN } from "@/lib/halaman";
 import { KartuRegister } from "./kartu-register";
-import { TabelRegister } from "./tabel-register";
+import { PenomoranHalaman } from "./penomoran-halaman";
+import { TabelRegister, useTabelBerkas } from "./tabel-register";
 
 export function TampilanRegister({ sekarang }: { sekarang: string }) {
   const { data } = useDataAruna();
@@ -26,11 +28,14 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
   const [kegiatan, setKegiatan] = useState("");
   const [hanyaTerlambat, setHanyaTerlambat] = useState(false);
 
-  const daftar = ambilDaftarBerkas(
-    data,
-    { cari, status, kegiatan, hanyaTerlambat, perhatian },
-    sekarang,
+  // Stabil antar-render: data baru di setiap render membuat tabel terus kembali ke halaman 1.
+  const daftar = useMemo(
+    () => ambilDaftarBerkas(data, { cari, status, kegiatan, hanyaTerlambat, perhatian }, sekarang),
+    [data, cari, status, kegiatan, hanyaTerlambat, perhatian, sekarang],
   );
+  // Satu tabel untuk tabel desktop dan kartu ponsel, jadi halamannya selalu sama.
+  const table = useTabelBerkas(daftar);
+  const halamanIni = table.getRowModel().rows.map((r) => r.original);
 
   return (
     <Wadah className="flex flex-col gap-4 py-6">
@@ -94,15 +99,29 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
         </Label>
       </div>
 
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {daftar.length} berkas
-      </p>
+      <Label className="flex items-center gap-2 self-start font-normal">
+        Tampilkan
+        <NativeSelect
+          size="sm"
+          value={table.state.pagination.pageSize}
+          onChange={(e) => table.setPagination({ pageIndex: 0, pageSize: Number(e.target.value) })}
+          aria-label="Jumlah berkas per halaman"
+        >
+          {PILIHAN_PER_HALAMAN.map((n) => (
+            <NativeSelectOption key={n} value={n}>
+              {n}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        berkas per halaman
+      </Label>
       <div className="md:hidden">
-        <KartuRegister data={daftar} />
+        <KartuRegister data={halamanIni} />
       </div>
       <Card className="hidden py-0 md:flex">
-        <TabelRegister data={daftar} />
+        <TabelRegister table={table} />
       </Card>
+      <PenomoranHalaman table={table} />
     </Wadah>
   );
 }

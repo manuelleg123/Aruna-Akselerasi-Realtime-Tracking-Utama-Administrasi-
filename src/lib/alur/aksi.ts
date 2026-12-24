@@ -4,15 +4,21 @@ import {
   pemeriksaanPerluPerbaikan,
   pemeriksaanSesuai,
 } from "./checklist";
-import type { Berkas, Pengguna } from "./tipe";
+import type { Berkas, KodeStatus, Pengguna } from "./tipe";
 
+/** Tombol perpindahan status berkas (tabel "Perpindahan status" issue #11). */
 export type JenisAksiBerkas =
-  | "periksa"
-  | "lengkap"
-  | "kembalikan"
+  | "periksaKelengkapan"
+  | "teruskanPPK"
+  | "kembalikanKelengkapan"
   | "terimaUlang"
-  | "masihKurang"
-  | "bayar"
+  | "terimaPPK"
+  | "teruskanPPSPM"
+  | "kembalikanPPK"
+  | "terimaPPSPM"
+  | "teruskanBendahara"
+  | "kembalikanPPSPM"
+  | "terimaBendahara"
   | "selesai";
 
 export type TombolAksi = {
@@ -29,88 +35,109 @@ export type PanelAksi = {
   petunjuk?: string;
   /** Pengganti tombol bila pengguna tidak berhak. */
   keterangan?: string;
-  /** Boleh mengisi checklist pemeriksaan PPK. */
-  ubahPemeriksaan: boolean;
-  /** Boleh mengisi ulang checklist kelengkapan (saat serah ulang). */
+  /** Boleh mengisi checklist kelengkapan (Tim Administrasi, status Diperiksa). */
   ubahKelengkapan: boolean;
+  /** Boleh mengisi checklist pemeriksaan PPK (PPK, status Diperiksa PPK). */
+  ubahPemeriksaan: boolean;
+  /** Boleh menulis catatan pengembalian PPSPM (PPSPM, status Penerbitan SPM). */
+  catatanPPSPM: boolean;
   /** Boleh menyimpan catatan pengendalian. */
   catatanPengendalian: boolean;
 };
 
-const KETERANGAN_PPK = "Pemeriksaan dokumen dan catatan pemeriksaan dilakukan oleh PPK.";
-const KETERANGAN_BENDAHARA = "Status Selesai dinyatakan oleh Bendahara.";
-const KETERANGAN_LIHAT = "Anda hanya dapat melihat berkas ini.";
+/** Pengganti tombol untuk pengguna yang tidak berhak, per status. */
+const KETERANGAN: Record<KodeStatus, string | undefined> = {
+  diterima: "Menunggu pemeriksaan kelengkapan oleh Tim Administrasi.",
+  ulang: "Menunggu pemeriksaan kelengkapan oleh Tim Administrasi.",
+  diperiksa: "Kelengkapan sedang diperiksa Tim Administrasi.",
+  dikembalikan: "Menunggu pelaksana menyerahkan ulang berkas ke Tim Administrasi.",
+  diteruskan_ppk: "Menunggu diterima oleh PPK.",
+  diperiksa_ppk: "Sedang diperiksa PPK.",
+  diteruskan_ppspm: "Menunggu diterima oleh PPSPM.",
+  penerbitan_spm: "Dalam penerbitan SPM oleh PPSPM.",
+  diteruskan_bendahara: "Menunggu diterima oleh Bendahara.",
+  proses_pembayaran: "Pembayaran sedang diproses. Status Selesai dinyatakan oleh Bendahara.",
+  selesai: undefined,
+};
 
-function aksiSerahUlang(berkas: Berkas): Pick<PanelAksi, "tombol" | "petunjuk"> {
-  return {
-    tombol: [
-      {
-        jenis: "terimaUlang",
-        label: "Terima serah terima ulang",
-        aktif: kelengkapanLengkap(berkas.kelengkapan),
-        gaya: "utama",
-      },
-      {
-        jenis: "masihKurang",
-        label: "Masih belum lengkap",
-        aktif: kelengkapanKurang(berkas.kelengkapan),
-        gaya: "bahaya",
-      },
-    ],
-    petunjuk:
-      "Saat pelaksana menyerahkan ulang, cek lagi kelengkapan berkas di bagian bawah.",
-  };
+/** Tim Administrasi: pengguna yang boleh menerima berkas (Pengelola keuangan dan Kasubbag Umum). */
+export function timAdministrasi(pengguna: Pengguna): boolean {
+  return pengguna.role === "pengelola" || pengguna.role === "kasubbag";
 }
 
+const tombol = (
+  jenis: JenisAksiBerkas,
+  label: string,
+  gaya: TombolAksi["gaya"] = "utama",
+  aktif = true,
+): TombolAksi => ({ jenis, label, aktif, gaya });
+
 /**
- * Tombol aksi yang boleh dilihat `pengguna` untuk `berkas`. Pengelola keuangan
- * boleh menerima dan memeriksa SPJ miliknya sendiri. Pimpinan, penanggung
- * jawab kegiatan, pelaksana, dan admin hanya melihat.
+ * Tombol aksi yang boleh dilihat `pengguna` untuk `berkas`. Siapa yang berhak
+ * ditentukan tahap berkas: Tim Administrasi, PPK, PPSPM, atau Bendahara.
+ * Pengelola keuangan boleh memproses SPJ miliknya sendiri. Yang tidak berhak
+ * melihat keterangan, bukan tombol.
  */
 export function panelAksi(pengguna: Pengguna, berkas: Berkas): PanelAksi {
+  const admin = timAdministrasi(pengguna);
   const pengelola = pengguna.role === "pengelola";
-  const kasubbag = pengguna.role === "kasubbag";
   const ppk = pengelola && !!pengguna.ppk;
+  const ppspm = pengelola && !!pengguna.ppspm;
   const bendahara = pengelola && !!pengguna.bendahara;
+  const { status } = berkas;
 
   const panel: PanelAksi = {
     tombol: [],
-    ubahPemeriksaan: ppk && berkas.status === "diperiksa",
-    ubahKelengkapan: (pengelola || kasubbag) && berkas.status === "dikembalikan",
-    catatanPengendalian: kasubbag,
+    ubahKelengkapan: admin && status === "diperiksa",
+    ubahPemeriksaan: ppk && status === "diperiksa_ppk",
+    catatanPPSPM: ppspm && status === "penerbitan_spm",
+    catatanPengendalian: pengguna.role === "kasubbag",
   };
+  const lihat = { ...panel, keterangan: KETERANGAN[status] };
 
-  if (!pengelola && !kasubbag) return { ...panel, keterangan: KETERANGAN_LIHAT };
-
-  if (kasubbag) {
-    return berkas.status === "dikembalikan" ? { ...panel, ...aksiSerahUlang(berkas) } : panel;
-  }
-
-  switch (berkas.status) {
+  switch (status) {
     case "diterima":
     case "ulang":
-      return ppk
+      return admin
+        ? { ...panel, tombol: [tombol("periksaKelengkapan", "Mulai periksa kelengkapan", "biasa")] }
+        : lihat;
+    case "diperiksa": {
+      if (!admin) return lihat;
+      const lengkap = kelengkapanLengkap(berkas.kelengkapan);
+      const kurang = kelengkapanKurang(berkas.kelengkapan);
+      return {
+        ...panel,
+        tombol: [
+          tombol("teruskanPPK", "Lengkap, teruskan ke PPK", "utama", lengkap),
+          tombol("kembalikanKelengkapan", "Kembalikan ke pelaksana", "bahaya", kurang),
+        ],
+        petunjuk: lengkap
+          ? "Semua dokumen ada. Kebenaran isinya diperiksa PPK pada tahap berikutnya."
+          : kurang
+            ? "Butir yang tidak ada dikirim ke pelaksana sebagai daftar kekurangan."
+            : "Cek semua butir kelengkapan terlebih dahulu.",
+      };
+    }
+    case "dikembalikan":
+      return admin
         ? {
             ...panel,
-            tombol: [
-              { jenis: "periksa", label: "Mulai pemeriksaan dokumen", aktif: true, gaya: "biasa" },
-            ],
+            tombol: [tombol("terimaUlang", "Terima serah ulang")],
+            petunjuk:
+              "Tekan saat pelaksana menyerahkan ulang berkas. Berkas lalu diperiksa lagi kelengkapannya, kemudian oleh PPK dan PPSPM.",
           }
-        : { ...panel, keterangan: KETERANGAN_PPK };
-    case "diperiksa": {
-      if (!ppk) return { ...panel, keterangan: KETERANGAN_PPK };
+        : lihat;
+    case "diteruskan_ppk":
+      return ppk ? { ...panel, tombol: [tombol("terimaPPK", "Terima dan mulai periksa")] } : lihat;
+    case "diperiksa_ppk": {
+      if (!ppk) return lihat;
       const sesuai = pemeriksaanSesuai(berkas.pemeriksaan);
       const perbaikan = pemeriksaanPerluPerbaikan(berkas.pemeriksaan);
       return {
         ...panel,
         tombol: [
-          { jenis: "lengkap", label: "Nyatakan lengkap", aktif: sesuai, gaya: "utama" },
-          {
-            jenis: "kembalikan",
-            label: "Kembalikan untuk perbaikan",
-            aktif: perbaikan,
-            gaya: "bahaya",
-          },
+          tombol("teruskanPPSPM", "Sesuai, teruskan ke PPSPM", "utama", sesuai),
+          tombol("kembalikanPPK", "Kembalikan ke pelaksana", "bahaya", perbaikan),
         ],
         petunjuk: sesuai
           ? "Semua butir pemeriksaan sesuai."
@@ -119,25 +146,33 @@ export function panelAksi(pengguna: Pengguna, berkas: Berkas): PanelAksi {
             : "Periksa semua butir terlebih dahulu.",
       };
     }
-    case "dikembalikan":
-      return { ...panel, ...aksiSerahUlang(berkas) };
-    case "lengkap":
-      return {
-        ...panel,
-        tombol: [
-          { jenis: "bayar", label: "Teruskan ke proses pembayaran", aktif: true, gaya: "utama" },
-        ],
-      };
-    case "bayar":
+    case "diteruskan_ppspm":
+      return ppspm ? { ...panel, tombol: [tombol("terimaPPSPM", "Terima berkas")] } : lihat;
+    case "penerbitan_spm":
+      return ppspm
+        ? {
+            ...panel,
+            tombol: [
+              tombol("teruskanBendahara", "SPM terbit, teruskan ke Bendahara"),
+              tombol("kembalikanPPSPM", "Kembalikan ke pelaksana", "bahaya"),
+            ],
+            petunjuk: "Untuk mengembalikan berkas, tulis dulu catatan untuk pelaksana.",
+          }
+        : lihat;
+    case "diteruskan_bendahara":
+      return bendahara
+        ? { ...panel, tombol: [tombol("terimaBendahara", "Terima dan proses pembayaran")] }
+        : lihat;
+    case "proses_pembayaran":
       return bendahara
         ? {
             ...panel,
-            tombol: [{ jenis: "selesai", label: "Nyatakan selesai", aktif: true, gaya: "utama" }],
+            tombol: [tombol("selesai", "Nyatakan selesai")],
             petunjuk:
               "Nyatakan selesai setelah pembayaran tuntas. SPJ selesai tidak lagi tampil di halaman Lacak SPJ pelaksana.",
           }
-        : { ...panel, keterangan: KETERANGAN_BENDAHARA };
-    default:
+        : lihat;
+    case "selesai":
       return panel;
   }
 }

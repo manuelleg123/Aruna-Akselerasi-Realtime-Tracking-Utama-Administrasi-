@@ -21,26 +21,37 @@ import { BUTIR_KELENGKAPAN, BUTIR_PEMERIKSAAN } from "@/lib/alur/checklist";
 import { infoBerkas } from "@/lib/alur/ringkasan";
 import { tampilanLacak } from "@/lib/alur/lacak";
 import { entriTerakhir } from "@/lib/alur/status";
-import type { Berkas } from "@/lib/alur/tipe";
+import type { Berkas, Tahap } from "@/lib/alur/tipe";
 import { formatTanggal } from "@/lib/format";
+
+const JUDUL_PERBAIKAN: Record<Tahap, string> = {
+  penerimaan: "Dokumen yang belum dilampirkan",
+  ppk: "Catatan perbaikan dari PPK",
+  ppspm: "Catatan perbaikan dari PPSPM",
+};
 
 /** Kotak perbaikan untuk berkas yang dikembalikan (dari entri riwayat terakhir). */
 function KotakPerbaikan({ berkas: b }: { berkas: Berkas }) {
   const kembali = b.status === "dikembalikan" ? entriTerakhir(b) : null;
-  if (!kembali?.butir || kembali.butir.length === 0) return null;
+  if (!kembali) return null;
+  const tahap = kembali.tahap ?? "penerimaan";
+  const butir = kembali.butir ?? [];
+  const catatan = tahap === "ppspm" ? kembali.keterangan : undefined;
+  if (butir.length === 0 && !catatan) return null;
   return (
     <div className="rounded-xl bg-status-dikembalikan-latar p-3 text-sm text-status-dikembalikan">
-      <p className="font-medium">
-        {kembali.tahap === "penerimaan" ? "Dokumen yang belum dilampirkan" : "Catatan perbaikan dari PPK"}
-      </p>
-      <ul className="mt-1 list-disc pl-5">
-        {kembali.butir.map((x) => (
-          <li key={x.kode}>
-            {labelButirEntri(kembali, x.kode)}
-            {x.catatan && kembali.tahap !== "penerimaan" && `: ${x.catatan}`}
-          </li>
-        ))}
-      </ul>
+      <p className="font-medium">{JUDUL_PERBAIKAN[tahap]}</p>
+      {catatan && <p className="mt-1">{catatan}</p>}
+      {butir.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {butir.map((x) => (
+            <li key={x.kode}>
+              {labelButirEntri(kembali, x.kode)}
+              {x.catatan && tahap === "ppk" && `: ${x.catatan}`}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -203,8 +214,8 @@ export function TampilanLacak() {
           <div>
             <h3 className="font-medium">Dokumen yang wajib dibawa</h3>
             <p className="text-xs text-muted-foreground">
-              Dicek kelengkapannya saat serah terima, paling lambat 5 hari kerja setelah surat
-              tugas berakhir. Butir contoh, disesuaikan dengan SOP.
+              Diserahkan ke Subbagian Umum paling lambat 5 hari kerja setelah surat tugas berakhir,
+              lalu dicek kelengkapannya. Butir contoh, disesuaikan dengan SOP.
             </p>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               {BUTIR_KELENGKAPAN.map((b) => (

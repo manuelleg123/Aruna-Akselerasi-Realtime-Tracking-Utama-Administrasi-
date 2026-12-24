@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: prototype ARUNA v2 (issue #5).
+Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -74,7 +74,29 @@ Dibuat oleh `npm run db:seed`. Hanya untuk pengembangan.
 
 Seed bisa dijalankan berulang. Data dummy diganti baru, sedangkan akun yang sudah ada dilewati.
 
-Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Harry, Wahyu, Ikhsan, Dewi, Cynthia, Cahyani, Adi, Ailsa). Ailsa (Pelaksana, Tim Sosial) ditunjuk sebagai Administrator awal dan menjadi pilihan bawaan. Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Ailsa. Data dummy dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
+Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Harry sebagai PPSPM, Wahyu sebagai PPK, Ikhsan sebagai Bendahara, Dewi sebagai Kasubbag Umum, Cynthia, Cahyani, Adi, Ailsa). Ailsa (Pelaksana, Tim Sosial) ditunjuk sebagai Administrator awal dan menjadi pilihan bawaan. Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Ailsa. Data dummy (55 berkas, setiap status punya contoh) dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
+
+## Alur berkas
+
+Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum. PPK, PPSPM, dan Bendahara adalah penunjukan.
+
+| Status | Posisi | Tombol berikutnya (siapa) |
+|---|---|---|
+| Diterima | Tim Administrasi | Mulai periksa kelengkapan (Tim Administrasi) |
+| Diperiksa | Tim Administrasi | Lengkap, teruskan ke PPK / Kembalikan ke pelaksana (Tim Administrasi, sesuai checklist kelengkapan) |
+| Dikembalikan | Pelaksana | Terima serah ulang (Tim Administrasi) |
+| Diserahkan ulang | Tim Administrasi | Mulai periksa kelengkapan (Tim Administrasi) |
+| Diteruskan ke PPK | PPK, belum diterima | Terima dan mulai periksa (PPK) |
+| Diperiksa PPK | PPK | Sesuai, teruskan ke PPSPM / Kembalikan ke pelaksana (PPK, sesuai checklist PPK) |
+| Diteruskan ke PPSPM | PPSPM, belum diterima | Terima berkas (PPSPM) |
+| Penerbitan SPM | PPSPM | SPM terbit, teruskan ke Bendahara / Kembalikan ke pelaksana dengan catatan wajib (PPSPM) |
+| Diteruskan ke Bendahara | Bendahara, belum diterima | Terima dan proses pembayaran (Bendahara) |
+| Proses Pembayaran | Bendahara | Nyatakan selesai (Bendahara) |
+| Selesai | Selesai | |
+
+- Berkas bisa dikembalikan dari tiga tahap: pemeriksaan kelengkapan, PPK, dan PPSPM. Bendahara tidak mengembalikan berkas. Serah ulang selalu mulai lagi dari pemeriksaan kelengkapan, lalu PPK, lalu PPSPM.
+- Saat serah ulang diterima, butir kelengkapan "Tidak ada" dan butir PPK "Perlu perbaikan" dikosongkan; catatan PPK lama tampil sebagai "Catatan sebelumnya", dan catatan PPSPM terakhir tampil di atas checklist PPK.
+- Batas per tahap (`BATAS_TAHAP` di `src/lib/alur/tahap.ts`): Tim Administrasi 2, PPK 5, PPSPM 2, Bendahara 5, pelaksana (perbaikan) 3 hari kerja, dihitung sejak berkas masuk tahap itu. Melebihi batas masuk "Perlu perhatian".
 
 ## Halaman
 
@@ -82,12 +104,12 @@ Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau
 |---|---|---|
 | `/` | Publik | Beranda dan tautan |
 | `/login` | Publik | Login dengan username dan kata sandi |
-| `/dashboard` | Menu Dashboard | 4 kartu KPI berwarna, jumlah berkas perlu ditindaklanjuti, 5 berkas paling lama tertahan ("Lihat lebih" ke daftar tersaring), berkas per status, kekurangan tersering, progres per kegiatan |
-| `/register` | Menu Daftar Pengajuan Berkas | Tabel berkas dengan cari, filter status dan kegiatan, dan "hanya yang melewati batas". Kartu di ponsel |
-| `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist PPK dan kelengkapan, catatan pengendalian, riwayat |
-| `/serah-terima/baru` | Menu Serah Terima | Form serah terima, hitung batas pemasukan dan kepatuhan, checklist kelengkapan |
+| `/dashboard` | Menu Dashboard | 4 kartu KPI berwarna, jumlah berkas perlu ditindaklanjuti, 5 berkas paling lama tertahan ("Lihat lebih" ke daftar tersaring) sejajar dengan berkas per status (11 status), lama proses per tahap, kekurangan tersering, progres per kegiatan |
+| `/register` | Menu Daftar Pengajuan Berkas | Tabel berhalaman (10 sampai 50 per halaman, semua kolom bisa diurutkan) dengan cari, filter status dan kegiatan, "hanya yang melewati batas", dan "perlu perhatian". Kartu di ponsel memakai halaman yang sama |
+| `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist kelengkapan dan PPK, catatan PPSPM, catatan pengendalian, riwayat |
+| `/serah-terima/baru` | Menu Serah Terima | Form data berkas, hitung batas pemasukan dan kepatuhan. Setelah disimpan, detail berkas terbuka untuk memeriksa kelengkapan |
 | `/lacak` | Semua role | Kartu SPJ ringkas menurut role (pelaksana, PJ kegiatan, role lain, Administrator); rincian dan tahapan di modal |
-| `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna (tambah lewat modal), penunjukan PPK, Bendahara, dan Administrator (maks. 2), matriks hak akses menu |
+| `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna (tambah lewat modal), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
 | `/uji` | Administrator | Bukti setiap dependency. Tidak ada di sidebar, hanya lewat URL. Dihapus di issue backend |
 
@@ -103,7 +125,7 @@ Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin
 | `npm run build` lalu `npm start` | Build dan jalankan versi produksi |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Pemeriksaan tipe TypeScript |
-| `npm test` | Unit test (hari kerja, helper alur, aksi) |
+| `npm test` | Unit test (hari kerja, helper alur, perpindahan status, hitungan dashboard, penomoran halaman) |
 | `npm run db:migrate` | Buat dan terapkan migrasi (pengembangan) |
 | `npm run db:deploy` | Terapkan migrasi yang ada (produksi) |
 | `npm run db:seed` | Isi data dummy dan akun uji |
@@ -136,10 +158,11 @@ src/
   lib/peran.ts       daftar peran sementara (admin, user)
   lib/hari-kerja.ts  tambah dan selisih hari kerja, daftar libur sementara
   lib/alur/          tipe data (kontrak backend) dan helper alur murni: status, checklist,
-                     waktu, perlu perhatian, aksi yang boleh, hak akses, KPI, lacak
+                     waktu, batas dan lama per tahap (tahap.ts), aksi yang boleh, hak akses, KPI, lacak
   lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
+  lib/halaman.ts     penomoran halaman tabel
   config/navigasi.ts kelompok dan urutan menu sidebar, judul halaman
   app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar, bilah atas, footer)
   app/apple-icon.png ikon layar utama iPhone/iPad (favicon ada di public/)
@@ -161,11 +184,13 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
 - **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`. Menu sidebar dibagi dalam kelompok (`KELOMPOK_MENU`) dengan urutan tetap; garis pemisah hanya muncul di antara kelompok yang berisi.
 - **Logo.** Logo ARUNA di `public/brand/` (640 × 136, terang dan gelap) dan ikonnya (256px) dipotong dari aset Kasubbag Umum. Favicon mengikuti tema peramban, bukan tombol tema aplikasi: `metadata.icons` di `src/app/layout.tsx` mendaftarkan `favicon-terang.png` dan `favicon-gelap.png` dengan `media`. `public/favicon.ico` cadangan untuk peramban lama.
-- **Administrator adalah penunjukan, bukan role.** Seperti PPK dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
+- **PPK, PPSPM, dan Bendahara adalah penunjukan** (`Pengguna.ppk`, `.ppspm`, `.bendahara`), masing-masing satu orang dari role Pengelola keuangan, dan harus tiga orang berbeda (`JABATAN` di `src/lib/alur/akses.ts`). Mengubah role orangnya dari Pengelola keuangan mencabut penunjukannya. Ketiganya boleh merangkap Administrator.
+- **Administrator adalah penunjukan, bukan role.** Seperti PPK, PPSPM, dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
-- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (PPK, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action, termasuk batas dua Administrator; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
+- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (Tim Administrasi, PPK, PPSPM, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action, termasuk batas dua Administrator; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
-- **Warna status** lewat token `--status-<kode>` dan `--status-<kode>-latar` di `globals.css`, dipakai `LencanaStatus` dan grafik berkas per status.
+- **Warna status per tahap**, bukan per status: Tim Administrasi `--status-diterima`, PPK `--status-diperiksa`, PPSPM `--status-ppspm`, Bendahara `--status-bayar`; Diserahkan ulang, Dikembalikan, dan Selesai punya token sendiri. Pemetaan kode ke token ada di `src/components/alur/lencana-status.tsx` (`warnaStatus`). `--status-lengkap` dipakai kartu persentase dan checklist.
+- **Blok "Lama proses per tahap"** (`lamaProsesPerTahap` di `src/lib/alur/tahap.ts`, komponen `dashboard/lama-proses-tahap.tsx`) sengaja terpisah karena masih dievaluasi Kasubbag Umum dan Kepala BPS.
 - **Daftar hari libur** di `src/lib/hari-kerja.ts` bersifat sementara dan baru berisi libur bertanggal tetap. Nanti diganti tabel hari libur di database.
 
 ## Belum dikerjakan
