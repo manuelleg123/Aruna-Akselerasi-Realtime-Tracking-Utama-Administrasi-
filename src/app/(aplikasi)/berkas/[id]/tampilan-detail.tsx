@@ -14,9 +14,11 @@ import { Wadah } from "@/components/wadah";
 import { panelAksi } from "@/lib/alur/aksi";
 import { LABEL_MENU } from "@/lib/alur/akses";
 import { catatanPPSPMTerbuka } from "@/lib/alur/status";
+import { useAksiBerkas } from "@/components/aplikasi/aksi-berkas";
 import { ambilDetailBerkas } from "@/lib/data/kueri";
 import { formatTanggal, formatWaktu } from "@/lib/format";
 import { CatatanPengendalian } from "./catatan-pengendalian";
+import { useDrafCatatanPPK } from "./draf-catatan-ppk";
 import { PanelAksi } from "./panel-aksi";
 
 function Bagian({ judul, children }: { judul: string; children: React.ReactNode }) {
@@ -29,8 +31,13 @@ function Bagian({ judul, children }: { judul: string; children: React.ReactNode 
 }
 
 export function TampilanDetail({ id }: { id: string }) {
-  const { data, pengguna, kirim } = useDataAruna();
-  const detail = ambilDetailBerkas(data, id);
+  const { data, pengguna, kalender } = useDataAruna();
+  const { jalankan, sedang } = useAksiBerkas();
+  const asli = ambilDetailBerkas(data, id, kalender);
+  const draf = useDrafCatatanPPK(asli?.berkas ?? null, jalankan);
+  const detail = asli && draf.tampil ? { ...asli, berkas: draf.tampil } : asli;
+  // Simpan catatan PPK di latar tidak mengunci pilihan checklist.
+  const menunggu = sedang !== null && !sedang.startsWith("catatan-");
 
   const kembali = (
     <Button
@@ -97,13 +104,22 @@ export function TampilanDetail({ id }: { id: string }) {
             ))}
           </dl>
 
-          <PanelAksi berkas={b} />
+          <PanelAksi
+            berkas={b}
+            jalankan={jalankan}
+            sedang={sedang}
+            sebelumAksi={draf.simpanSemua}
+          />
 
           <Bagian judul="Pemeriksaan kelengkapan oleh Tim Administrasi">
             <ChecklistKelengkapan
               nilai={b.kelengkapan}
               bisaUbah={panel.ubahKelengkapan}
-              onPilih={(kode, nilai) => kirim({ jenis: "isiKelengkapan", id: b.id, kode, nilai })}
+              menunggu={menunggu}
+              onPilih={(kode, nilai) => {
+                void draf.simpanSemua();
+                void jalankan({ jenis: "isiKelengkapan", id: b.id, kode, nilai });
+              }}
             />
           </Bagian>
 
@@ -117,16 +133,26 @@ export function TampilanDetail({ id }: { id: string }) {
             <ChecklistPemeriksaan
               nilai={b.pemeriksaan}
               bisaUbah={panel.ubahPemeriksaan}
-              onPilih={(kode, nilai) => kirim({ jenis: "isiPemeriksaan", id: b.id, kode, nilai })}
-              onCatatan={(kode, catatan) =>
-                kirim({ jenis: "isiPemeriksaan", id: b.id, kode, catatan })
-              }
+              menunggu={menunggu}
+              onPilih={(kode, nilai) => {
+                void draf.simpanSemua();
+                void jalankan({ jenis: "isiPemeriksaan", id: b.id, kode, nilai });
+              }}
+              onCatatan={draf.ubah}
+              onCatatanSelesai={draf.simpan}
             />
           </Bagian>
 
           {panel.catatanPengendalian && (
             <Bagian judul="Catatan pengendalian">
-              <CatatanPengendalian idBerkas={b.id} />
+              <CatatanPengendalian
+                idBerkas={b.id}
+                jalankan={(aksi, opsi) => {
+                  void draf.simpanSemua();
+                  return jalankan(aksi, opsi);
+                }}
+                sedang={sedang === "catatan"}
+              />
             </Bagian>
           )}
         </div>

@@ -18,7 +18,6 @@ import { LencanaStatus, warnaStatus } from "@/components/alur/lencana-status";
 import { DaftarBatang } from "@/components/blok/daftar-batang";
 import { JudulBlok } from "@/components/blok/judul-blok";
 import { BarisMetrik, type Metrik } from "@/components/blok/kartu-metrik";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -32,22 +31,37 @@ import { Wadah } from "@/components/wadah";
 import { bolehBuka } from "@/lib/alur/akses";
 import {
   BATAS_PERHATIAN_DASHBOARD,
-  BATAS_TAHAP,
   KONDISI_AWAL_LOLOS_PERTAMA,
   TARGET_LOLOS_PERTAMA,
+  type RingkasanDashboard,
 } from "@/lib/alur/ringkasan";
 import { LABEL_STATUS } from "@/lib/alur/status";
-import { ambilDataDashboard, ambilLamaProsesTahap } from "@/lib/data/kueri";
+import type { LamaTahap } from "@/lib/alur/tahap";
 import { formatPersen, formatRasio, formatWaktu } from "@/lib/format";
 import { LamaProsesTahap } from "./lama-proses-tahap";
 
 const persen1 = (r: number) =>
   `${(r * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 
-export function TampilanDashboard({ sekarang }: { sekarang: string }) {
+/**
+ * Dashboard. Ringkasan, lama proses, dan batas tahap dihitung di server dari
+ * database (src/lib/data/basis-data.ts); peramban hanya menampilkannya.
+ */
+export function TampilanDashboard({
+  sekarang,
+  ringkasan: r,
+  lamaTahap,
+  batasTahap,
+  batasPemasukan,
+}: {
+  sekarang: string;
+  ringkasan: RingkasanDashboard;
+  lamaTahap: LamaTahap[];
+  batasTahap: { label: string; batas: number }[];
+  /** Batas pemasukan SPJ dalam hari kerja, dari tabel batas_waktu. */
+  batasPemasukan: number;
+}) {
   const { data, pengguna } = useDataAruna();
-  const r = ambilDataDashboard(data, sekarang);
-  const lamaTahap = ambilLamaProsesTahap(data);
   const bisaBukaDetail = bolehBuka(pengguna, data.hakAkses, "register");
 
   const metrik: Metrik[] = [
@@ -66,7 +80,7 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
       warna: "text-status-diterima",
     },
     {
-      judul: "Diserahkan dalam 5 hari kerja",
+      judul: `Diserahkan dalam ${batasPemasukan} hari kerja`,
       nilai: formatRasio(r.tepatWaktu.jumlah, r.tepatWaktu.dari),
       keterangan: `${r.tepatWaktu.dari - r.tepatWaktu.jumlah} berkas melewati batas pemasukan`,
       ikon: CalendarCheck,
@@ -92,14 +106,11 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
       <BarisMetrik metrik={metrik} />
 
       <div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-xl font-medium text-balance">
-            {r.perhatian.length
-              ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
-              : "Semua berkas bergerak sesuai alur"}
-          </h2>
-          <Badge variant="outline">Data contoh</Badge>
-        </div>
+        <h2 className="text-xl font-medium text-balance">
+          {r.perhatian.length
+            ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
+            : "Semua berkas bergerak sesuai alur"}
+        </h2>
         <p className="text-sm text-muted-foreground">
           Per {formatWaktu(sekarang)} WIT. {r.berkasBerjalan} berkas masih berjalan dari{" "}
           {r.totalBerkas} berkas yang tercatat serah terimanya.
@@ -162,7 +173,7 @@ export function TampilanDashboard({ sekarang }: { sekarang: string }) {
           <p className="mt-auto text-xs text-muted-foreground">
             Urut dari yang paling lama tertahan. Berkas masuk daftar bila lama di tahapnya, dihitung
             sejak masuk tahap itu, melebihi batas:{" "}
-            {BATAS_TAHAP.map((t) => `${t.label} ${t.batas} HK`).join(", ")}.
+            {batasTahap.map((t) => `${t.label} ${t.batas} HK`).join(", ")}.
           </p>
         </Card>
 

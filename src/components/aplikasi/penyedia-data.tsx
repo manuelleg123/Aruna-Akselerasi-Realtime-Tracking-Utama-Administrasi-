@@ -1,74 +1,86 @@
 "use client";
 
-import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
-import type { DataAruna, Pengguna } from "@/lib/alur/tipe";
-import { jalankanAksi, type Aksi, type HasilAksi } from "@/lib/data/aksi";
-import { buatDataAwal, PENGGUNA_PRATINJAU_AWAL } from "@/lib/data/dummy";
-
-/**
- * Pratinjau role hanya untuk pengembangan: berpindah antar pengguna dummy
- * agar tampilan tiap role bisa direview tanpa membuat akun. Bisa dinyalakan
- * di build produksi untuk review dengan NEXT_PUBLIC_PRATINJAU_ROLE=true.
- * Dihapus saat peran Better Auth final selesai.
- */
-export const PRATINJAU_AKTIF =
-  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_PRATINJAU_ROLE === "true";
+import { createContext, use, useMemo } from "react";
+import type { Kalender } from "@/lib/alur/kalender";
+import type { DataAruna, HakAkses, Pengguna } from "@/lib/alur/tipe";
+import type { DataHalaman } from "@/lib/data/basis-data";
+import type { IdentitasKlien } from "@/lib/data/identitas";
 
 type NilaiDataAruna = {
   data: DataAruna;
-  /** Pengguna yang sedang dipakai (dari pratinjau role). */
+  /** Akun yang login. */
   pengguna: Pengguna;
-  pilihPengguna: (id: string) => void;
-  /** Menjalankan aksi, memunculkan toast, dan mengembalikan hasilnya. */
-  kirim: (aksi: Aksi) => HasilAksi;
+  /** Hak akses untuk menu. */
+  hakAksesMenu: HakAkses;
+  /** Hari libur dan batas waktu dari tabel, untuk hitungan hari kerja di peramban. */
+  kalender: Kalender;
 };
 
-const KonteksData = createContext<NilaiDataAruna | null>(null);
+const KonteksIdentitas = createContext<Promise<IdentitasKlien | null> | null>(null);
+const KonteksHalaman = createContext<DataHalaman | null>(null);
 
 /**
- * Menyimpan data dummy di sisi klien selama halaman terbuka. Semua aksi
- * mengubah data ini lewat `jalankanAksi`; data kembali seperti awal setelah
- * halaman dimuat ulang.
+ * Penyedia di layout aplikasi: identitas akun login (promise dari server,
+ * dibaca di dalam <Suspense>). Tidak ada data yang disimpan di memori
+ * peramban: semua perubahan lewat server action, lalu data halaman dimuat
+ * ulang dari server.
  */
-export function PenyediaDataAruna({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState(buatDataAwal);
-  const [idPengguna, setIdPengguna] = useState(PENGGUNA_PRATINJAU_AWAL);
-  // Ref agar dua aksi beruntun memakai data terbaru.
-  const dataRef = useRef(data);
-
-  const pengguna =
-    data.pengguna.find((u) => u.id === idPengguna) ??
-    data.pengguna.find((u) => u.admin)!;
-
-  const kirim = useCallback(
-    (aksi: Aksi) => {
-      const hasil = jalankanAksi(dataRef.current, aksi, {
-        oleh: pengguna,
-        waktu: new Date().toISOString(),
-      });
-      if (hasil.ok) {
-        dataRef.current = hasil.data;
-        setData(hasil.data);
-        if (hasil.pesan) toast.success(hasil.pesan);
-      } else {
-        toast.error(hasil.pesan);
-      }
-      return hasil;
-    },
-    [pengguna],
-  );
-
-  const nilai = useMemo(
-    () => ({ data, pengguna, pilihPengguna: setIdPengguna, kirim }),
-    [data, pengguna, kirim],
-  );
-
-  return <KonteksData value={nilai}>{children}</KonteksData>;
+export function PenyediaDataAruna({
+  identitas,
+  children,
+}: {
+  identitas: Promise<IdentitasKlien | null>;
+  children: React.ReactNode;
+}) {
+  return <KonteksIdentitas value={identitas}>{children}</KonteksIdentitas>;
 }
 
+/** Data halaman dari server untuk isi halaman di bawahnya. */
+export function DataHalamanAruna({
+  data,
+  children,
+}: {
+  data: DataHalaman;
+  children: React.ReactNode;
+}) {
+  return <KonteksHalaman value={data}>{children}</KonteksHalaman>;
+}
+
+/**
+ * Identitas akun login, atau `null` bila akun belum boleh memakai aplikasi.
+ * Menunda render sampai identitas terbaca, jadi panggil di dalam <Suspense>.
+ */
+export function useIdentitas(): IdentitasKlien | null {
+  const identitas = use(KonteksIdentitas);
+  if (!identitas) throw new Error("Hook ini harus dipakai di dalam PenyediaDataAruna.");
+  return use(identitas);
+}
+
+/** Data untuk isi halaman. Halaman sudah dijaga server, jadi identitas pasti ada. */
 export function useDataAruna(): NilaiDataAruna {
-  const nilai = use(KonteksData);
-  if (!nilai) throw new Error("useDataAruna harus dipakai di dalam PenyediaDataAruna.");
-  return nilai;
+  const identitas = useIdentitas();
+  const halaman = use(KonteksHalaman);
+  if (!identitas) throw new Error("Identitas pengguna tidak tersedia.");
+
+  const data = useMemo<DataAruna>(
+    () => ({
+      berkas: [],
+      pengguna: [],
+      pegawai: [],
+      kegiatan: [],
+      distrik: [],
+      urutBerkas: 1,
+      urutPengguna: 1,
+      ...halaman,
+      hakAkses: identitas.hakAkses,
+    }),
+    [halaman, identitas.hakAkses],
+  );
+
+  return {
+    data,
+    pengguna: identitas.pengguna,
+    hakAksesMenu: identitas.hakAkses,
+    kalender: identitas.kalender,
+  };
 }

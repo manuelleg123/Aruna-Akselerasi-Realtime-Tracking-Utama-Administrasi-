@@ -1,4 +1,5 @@
 import { HalamanAplikasi } from "@/components/aplikasi/halaman-aplikasi";
+import { DataHalamanAruna } from "@/components/aplikasi/penyedia-data";
 import {
   Card,
   CardAction,
@@ -8,7 +9,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Wadah } from "@/components/wadah";
+import { ambilDataAdmin } from "@/lib/data/basis-data";
 import { TambahPengguna } from "./form-tambah-pengguna";
+import { PenyediaAdmin } from "./konteks-admin";
 import { MatriksHakAkses } from "./matriks-hak-akses";
 import { PenunjukanAdmin, PenunjukanPejabat } from "./penunjukan-pejabat";
 import { TabelPengguna } from "./tabel-pengguna";
@@ -17,13 +20,23 @@ import { TabelPengguna } from "./tabel-pengguna";
 export default function HalamanKelolaPengguna() {
   return (
     <HalamanAplikasi asal="/admin/pengguna" menu="admin">
-      {() => (
+      {() => <IsiKelolaPengguna />}
+    </HalamanAplikasi>
+  );
+}
+
+/** Pengguna dan pegawai tanpa akun dari database. Hanya untuk Administrator. */
+async function IsiKelolaPengguna() {
+  const { data, akun } = await ambilDataAdmin();
+  return (
+    <DataHalamanAruna data={data}>
+      <PenyediaAdmin akun={akun}>
         <Wadah className="flex flex-col gap-6 py-6">
           <div>
             <h2 className="text-xl font-medium">Kelola pengguna dan hak akses</h2>
             <p className="text-sm text-muted-foreground">
               Tambah pengguna, ubah role, tunjuk pejabat dan Administrator, dan atur menu yang bisa
-              dibuka setiap role. Di tahap ini belum membuat akun login.
+              dibuka setiap role. Semua perubahan langsung tersimpan.
             </p>
           </div>
 
@@ -32,7 +45,8 @@ export default function HalamanKelolaPengguna() {
               <CardTitle>Daftar Pengguna</CardTitle>
               <CardDescription>
                 Ubah tim dan role langsung di tabel, perubahan tersimpan otomatis. Berkas yang sudah
-                tercatat tetap memakai tim saat diserahkan.
+                tercatat tetap memakai tim saat diserahkan. Pengguna nonaktif tidak bisa masuk dan bisa
+                diaktifkan lagi; reset kata sandi dan penonaktifan mengakhiri semua sesinya.
               </CardDescription>
               <CardAction>
                 <TambahPengguna />
@@ -77,7 +91,7 @@ export default function HalamanKelolaPengguna() {
             </CardContent>
           </Card>
         </Wadah>
-      )}
-    </HalamanAplikasi>
+      </PenyediaAdmin>
+    </DataHalamanAruna>
   );
 }

@@ -5,20 +5,20 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { hrefMenu } from "@/config/navigasi";
-import { LABEL_MENU, LABEL_ROLE, menuDiizinkan } from "@/lib/alur/akses";
-import type { KunciMenu } from "@/lib/alur/tipe";
-import { useDataAruna } from "./penyedia-data";
+import { LABEL_MENU, LABEL_ROLE } from "@/lib/alur/akses";
+import type { KunciMenu, Role } from "@/lib/alur/tipe";
 
-/**
- * Menampilkan isi halaman hanya bila role pengguna punya hak membuka `menu`.
- * Tanpa hak: kartu "Akses ditolak", bukan error.
- */
-export function WajibAkses({ menu, children }: { menu: KunciMenu; children: React.ReactNode }) {
-  const { data, pengguna } = useDataAruna();
-  const diizinkan = menuDiizinkan(pengguna, data.hakAkses);
-  if (diizinkan.includes(menu)) return children;
-
-  const pertama = diizinkan[0];
+/** Kartu "Akses ditolak", bukan error. Dipakai juga oleh penjaga halaman di server. */
+export function KartuAksesDitolak({
+  menu,
+  role,
+  pertama,
+}: {
+  menu: KunciMenu;
+  role: Role;
+  /** Menu pertama yang boleh dibuka, untuk tombol pindah. */
+  pertama?: KunciMenu;
+}) {
   return (
     <Card className="mx-auto mt-6 max-w-lg">
       <CardHeader>
@@ -28,7 +28,7 @@ export function WajibAkses({ menu, children }: { menu: KunciMenu; children: Reac
         </CardTitle>
         <CardDescription>
           {pertama
-            ? `Menu ${LABEL_MENU[menu]} tidak dibuka untuk role ${LABEL_ROLE[pengguna.role]}.`
+            ? `Menu ${LABEL_MENU[menu]} tidak dibuka untuk role ${LABEL_ROLE[role]}.`
             : "Role ini belum diberi akses ke menu apa pun. Hubungi admin."}
         </CardDescription>
       </CardHeader>

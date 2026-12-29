@@ -3,6 +3,7 @@ import {
   FileInput,
   LayoutDashboard,
   type LucideIcon,
+  Library,
   MapPinned,
   ShieldCheck,
 } from "lucide-react";
@@ -35,7 +36,10 @@ export const KELOMPOK_MENU: readonly (readonly ItemMenu[])[] = [
     },
     { kunci: "lacak", label: LABEL_MENU.lacak, href: "/lacak", ikon: MapPinned },
   ],
-  [{ kunci: "admin", label: LABEL_MENU.admin, href: "/admin/pengguna", ikon: ShieldCheck }],
+  [
+    { kunci: "referensi", label: LABEL_MENU.referensi, href: "/referensi", ikon: Library },
+    { kunci: "admin", label: LABEL_MENU.admin, href: "/admin/pengguna", ikon: ShieldCheck },
+  ],
 ];
 
 const MENU: readonly ItemMenu[] = KELOMPOK_MENU.flat();
@@ -58,8 +62,6 @@ const JUDUL_LAIN: { awalan: string; judul: string }[] = [
   { awalan: "/berkas", judul: "Detail berkas" },
   { awalan: "/serah-terima", judul: LABEL_MENU["serah-terima"] },
   { awalan: "/admin", judul: LABEL_MENU.admin },
-  // Tidak ada di sidebar; dihapus bersama tabel Contoh di issue backend.
-  { awalan: "/uji", judul: "Uji dependency" },
 ];
 
 /** Judul halaman untuk bilah atas, dari menu yang path-nya cocok. */

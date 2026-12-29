@@ -26,6 +26,7 @@ import {
   type Jabatan,
 } from "@/lib/alur/akses";
 import { denganTitik } from "@/lib/alur/status";
+import { useAdmin } from "./konteks-admin";
 
 /** Tahap yang berhenti bila jabatannya kosong. */
 const AKIBAT_KOSONG: Record<Jabatan, string> = {
@@ -40,20 +41,20 @@ const AKIBAT_KOSONG: Record<Jabatan, string> = {
  * sudah ada meminta konfirmasi yang menyebut nama keduanya.
  */
 export function PenunjukanPejabat() {
-  const { data, kirim } = useDataAruna();
+  const { penggunaAktif, jalankan, sedang } = useAdmin();
   const [usulan, setUsulan] = useState<{ jabatan: Jabatan; id: string | null } | null>(null);
-  const pengelola = data.pengguna.filter((u) => u.role === "pengelola");
-  const pejabat = (j: Jabatan) => data.pengguna.find((u) => u[j]);
+  const pengelola = penggunaAktif.filter((u) => u.role === "pengelola");
+  const pejabat = (j: Jabatan) => penggunaAktif.find((u) => u[j]);
   const kosong = JABATAN.filter((j) => !pejabat(j));
 
   const pilih = (jabatan: Jabatan, id: string | null) => {
     const lama = pejabat(jabatan);
     if (lama && lama.id !== id) setUsulan({ jabatan, id });
-    else if (!lama) kirim({ jenis: "tunjuk", jabatan, id });
+    else if (!lama) void jalankan({ jenis: "tunjuk", jabatan, id });
   };
 
   const lama = usulan && pejabat(usulan.jabatan);
-  const baru = usulan?.id ? data.pengguna.find((u) => u.id === usulan.id) : undefined;
+  const baru = usulan?.id ? penggunaAktif.find((u) => u.id === usulan.id) : undefined;
 
   return (
     <>
@@ -65,6 +66,7 @@ export function PenunjukanPejabat() {
               id={`tunjuk-${j}`}
               value={pejabat(j)?.id ?? ""}
               onChange={(e) => pilih(j, e.target.value || null)}
+              disabled={sedang !== null}
               className="w-full"
             >
               <NativeSelectOption value="">Belum ditunjuk</NativeSelectOption>
@@ -106,7 +108,7 @@ export function PenunjukanPejabat() {
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (usulan) kirim({ jenis: "tunjuk", jabatan: usulan.jabatan, id: usulan.id });
+                if (usulan) void jalankan({ jenis: "tunjuk", jabatan: usulan.jabatan, id: usulan.id });
                 setUsulan(null);
               }}
             >
@@ -125,15 +127,16 @@ export function PenunjukanPejabat() {
  * tidak bisa melepas dirinya sendiri, jadi selalu tersisa minimal 1 admin.
  */
 export function PenunjukanAdmin() {
-  const { data, pengguna, kirim } = useDataAruna();
+  const { pengguna } = useDataAruna();
+  const { penggunaAktif, jalankan, sedang } = useAdmin();
   const [calon, setCalon] = useState("");
   const [usulan, setUsulan] = useState<{ jenis: "tunjukAdmin" | "lepasAdmin"; id: string } | null>(
     null,
   );
-  const admin = data.pengguna.filter((u) => u.admin);
+  const admin = penggunaAktif.filter((u) => u.admin);
   const penuh = admin.length >= BATAS_ADMIN;
-  const pilihan = data.pengguna.filter((u) => !u.admin);
-  const orang = usulan && data.pengguna.find((u) => u.id === usulan.id);
+  const pilihan = penggunaAktif.filter((u) => !u.admin);
+  const orang = usulan && penggunaAktif.find((u) => u.id === usulan.id);
 
   return (
     <section aria-labelledby="judul-admin" className="flex flex-col gap-3">
@@ -162,7 +165,7 @@ export function PenunjukanAdmin() {
             <Button
               variant="outline"
               size="sm"
-              disabled={u.id === pengguna.id}
+              disabled={u.id === pengguna.id || sedang !== null}
               title={u.id === pengguna.id ? "Anda tidak bisa melepas diri sendiri" : undefined}
               onClick={() => setUsulan({ jenis: "lepasAdmin", id: u.id })}
             >
@@ -191,7 +194,7 @@ export function PenunjukanAdmin() {
           </NativeSelect>
         </Field>
         <Button
-          disabled={penuh || !calon}
+          disabled={penuh || !calon || sedang !== null}
           onClick={() => setUsulan({ jenis: "tunjukAdmin", id: calon })}
         >
           <UserPlus />
@@ -222,8 +225,10 @@ export function PenunjukanAdmin() {
             <AlertDialogAction
               onClick={() => {
                 if (usulan) {
-                  const hasil = kirim(usulan);
-                  if (hasil.ok && usulan.jenis === "tunjukAdmin") setCalon("");
+                  const u = usulan;
+                  void jalankan(u).then((hasil) => {
+                    if (hasil.ok && u.jenis === "tunjukAdmin") setCalon("");
+                  });
                 }
                 setUsulan(null);
               }}

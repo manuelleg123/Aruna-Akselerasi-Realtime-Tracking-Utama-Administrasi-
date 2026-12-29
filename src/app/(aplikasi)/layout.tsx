@@ -3,24 +3,27 @@ import { KerangkaAplikasi } from "@/components/aplikasi/kerangka-aplikasi";
 import { PenyediaDataAruna } from "@/components/aplikasi/penyedia-data";
 import { ProfilMemuat, ProfilPengguna } from "@/components/aplikasi/profil-pengguna";
 import { Toaster } from "@/components/ui/sonner";
-import { labelPeran } from "@/lib/peran";
-import { ambilSesi } from "@/lib/sesi";
+import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
+import { ambilIdentitasKlien } from "@/lib/data/basis-data";
+import { ambilIdentitas } from "@/lib/sesi";
 
 /**
  * Layout semua halaman yang wajib login.
  *
- * Layout ini hanya MENAMPILKAN data sesi. Layout tidak dirender ulang saat
- * berpindah halaman, jadi pengecekan login tetap dilakukan di setiap halaman
- * lewat `wajibLogin` (lihat src/lib/sesi.ts), dan pengecekan hak menu lewat
- * `WajibAkses`. Halaman baru di sini juga perlu ditambahkan ke `matcher`
- * di src/proxy.ts.
+ * Layout ini hanya MENAMPILKAN data identitas. Layout tidak dirender ulang
+ * saat berpindah halaman, jadi pengecekan login, status pegawai, kewajiban
+ * ganti kata sandi, dan hak menu dilakukan di server oleh setiap halaman
+ * lewat `HalamanAplikasi` / `wajibHalaman` (src/lib/sesi.ts). Halaman baru
+ * di sini juga perlu ditambahkan ke `matcher` di src/proxy.ts.
  *
- * Tahap tampilan: role untuk tampilan diambil dari pratinjau role (data
- * dummy di PenyediaDataAruna), bukan dari peran Better Auth.
+ * Identitas akun dikirim ke klien sebagai promise tanpa ditunggu, lalu dibaca
+ * di dalam <Suspense> (sidebar, isi halaman), agar shell tetap
+ * masuk static shell. Data berkas tiap halaman dibaca dari database oleh
+ * halamannya sendiri (src/lib/data/basis-data.ts).
  */
 export default function LayoutAplikasi({ children }: LayoutProps<"/">) {
   return (
-    <PenyediaDataAruna>
+    <PenyediaDataAruna identitas={ambilIdentitasKlien()}>
       <KerangkaAplikasi
         profil={
           <Suspense fallback={<ProfilMemuat />}>
@@ -37,14 +40,12 @@ export default function LayoutAplikasi({ children }: LayoutProps<"/">) {
 }
 
 async function ProfilSesi() {
-  const sesi = await ambilSesi();
-  // Tanpa sesi, halaman sendiri yang mengarahkan ke login.
-  if (!sesi) return <ProfilMemuat />;
-  return (
-    <ProfilPengguna
-      nama={sesi.user.name}
-      username={sesi.user.username ?? ""}
-      labelPeran={labelPeran(sesi.user.role)}
-    />
-  );
+  const identitas = await ambilIdentitas();
+  // Tanpa identitas aktif, halaman sendiri yang mengarahkan.
+  if (identitas.status !== "aktif") return <ProfilMemuat />;
+  const { pengguna, username } = identitas;
+  const labelPeran = [LABEL_ROLE[pengguna.role], pengguna.admin && LABEL_ADMIN]
+    .filter(Boolean)
+    .join(" · ");
+  return <ProfilPengguna nama={pengguna.nama} username={username} labelPeran={labelPeran} />;
 }

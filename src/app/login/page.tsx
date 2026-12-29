@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FormLogin } from "./form-login";
+import { PemberitahuanLogin } from "./pemberitahuan-login";
 
 export default function HalamanLogin() {
   return (
@@ -22,6 +23,7 @@ export default function HalamanLogin() {
         <CardContent>
           {/* useSearchParams membaca URL saat request, jadi perlu Suspense. */}
           <Suspense fallback={<p className="text-sm text-muted-foreground">Memuat form...</p>}>
+            <PemberitahuanLogin />
             <FormLogin />
           </Suspense>
         </CardContent>

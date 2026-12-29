@@ -507,6 +507,3 @@ export function buatDataAwal(): DataAruna {
     urutPengguna: 1,
   };
 }
-
-/** Pengguna yang dipakai pratinjau role bila belum memilih: admin awal. */
-export const PENGGUNA_PRATINJAU_AWAL = "ailsa";

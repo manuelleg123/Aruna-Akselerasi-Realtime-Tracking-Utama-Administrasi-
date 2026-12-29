@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,20 +22,29 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { LABEL_ROLE } from "@/lib/alur/akses";
 import { ROLE, TIM } from "@/lib/alur/tipe";
+import { DOMAIN_EMAIL, skemaUsername } from "@/lib/validasi/aksi-admin";
 import { skemaPengguna, type InputPengguna } from "@/lib/validasi/pengguna";
+import { useAdmin } from "./konteks-admin";
 
-const KOSONG: InputPengguna = { nama: "", jabatan: "", role: "pelaksana", tim: "" };
+/** Form = data pengguna + username (bagian email BPS sebelum "@"). */
+const skemaForm = skemaPengguna.and(z.object({ username: skemaUsername }));
+type InputForm = InputPengguna & { username: string };
+
+const KOSONG: InputForm = { nama: "", jabatan: "", role: "pelaksana", tim: "", username: "" };
 
 /**
  * Tombol "Tambahkan User" dan modal berisi form tambah pengguna. Isian
- * dikosongkan setiap kali modal dibuka. Berhasil: modal tertutup dan muncul
- * toast. Gagal: modal tetap terbuka dengan pesan di kolom terkait.
+ * dikosongkan setiap kali modal dibuka. Akun dibuat di server dengan kata
+ * sandi awal acak, yang ditampilkan sekali setelah berhasil. Nama pegawai yang
+ * sudah ada tetapi belum punya akun dihubungkan ke data pegawai itu. Gagal:
+ * modal tetap terbuka dengan pesan di kolom terkait.
  */
 export function TambahPengguna() {
   const [terbuka, setTerbuka] = useState(false);
-  const { kirim } = useDataAruna();
-  const form = useForm<InputPengguna>({
-    resolver: zodResolver(skemaPengguna),
+  const { data } = useDataAruna();
+  const { jalankan, sedang } = useAdmin();
+  const form = useForm<InputForm>({
+    resolver: zodResolver(skemaForm),
     defaultValues: KOSONG,
   });
 
@@ -43,8 +53,8 @@ export function TambahPengguna() {
     setTerbuka(buka);
   };
 
-  const simpan = form.handleSubmit((input) => {
-    const hasil = kirim({ jenis: "tambahPengguna", input });
+  const simpan = form.handleSubmit(async ({ username, ...input }) => {
+    const hasil = await jalankan({ jenis: "tambahPengguna", input, username }, "tambahPengguna");
     if (hasil.ok) {
       setTerbuka(false);
       return;
@@ -53,9 +63,12 @@ export function TambahPengguna() {
       ? "role"
       : hasil.pesan.startsWith("Pengguna dengan nama")
         ? "nama"
-        : null;
+        : hasil.pesan.startsWith("Username")
+          ? "username"
+          : null;
     if (kolom) form.setError(kolom, { message: hasil.pesan });
   });
+  const menyimpan = sedang === "tambahPengguna";
 
   return (
     <Dialog open={terbuka} onOpenChange={ubahTerbuka}>
@@ -81,10 +94,24 @@ export function TambahPengguna() {
                   <Input
                     {...field}
                     id="nama"
+                    list="pegawai-tanpa-akun"
                     aria-invalid={fieldState.invalid}
                     placeholder="mis. Yohanes Kambu, S.Tr.Stat."
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  <datalist id="pegawai-tanpa-akun">
+                    {data.pegawai.map((p) => (
+                      <option key={p.nama} value={p.nama} />
+                    ))}
+                  </datalist>
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    data.pegawai.length > 0 && (
+                      <FieldDescription>
+                        Nama pegawai yang belum punya akun dihubungkan ke data pegawainya.
+                      </FieldDescription>
+                    )
+                  )}
                 </Field>
               )}
             />
@@ -101,6 +128,28 @@ export function TambahPengguna() {
                     placeholder="mis. Pelaksana, Tim Produksi"
                   />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+            <Controller
+              name="username"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="username">Username</FieldLabel>
+                  <Input
+                    {...field}
+                    id="username"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={fieldState.invalid}
+                    placeholder="mis. yohanes.kambu"
+                  />
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    <FieldDescription>Bagian email sebelum @{DOMAIN_EMAIL}.</FieldDescription>
+                  )}
                 </Field>
               )}
             />
@@ -146,7 +195,9 @@ export function TambahPengguna() {
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>Batal</DialogClose>
-            <Button type="submit">Simpan</Button>
+            <Button type="submit" disabled={menyimpan}>
+              {menyimpan ? "Menyimpan..." : "Simpan"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -13,7 +13,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
+import { keluarDanMuatUlang, PESAN_GAGAL_KELUAR } from "@/lib/keluar";
 
 function inisial(nama: string): string {
   const kata = nama.trim().split(/\s+/).filter(Boolean);
@@ -21,7 +22,7 @@ function inisial(nama: string): string {
 }
 
 /**
- * Profil di kanan atas bilah atas, dengan menu berisi tombol keluar. Di layar
+ * Profil di kanan atas bilah atas, dengan menu berisi ganti kata sandi dan keluar. Di layar
  * ponsel hanya avatar; nama dan role tampil di dalam menunya.
  */
 export function ProfilPengguna({
@@ -34,14 +35,19 @@ export function ProfilPengguna({
   labelPeran: string;
 }) {
   const router = useRouter();
-  const [sedangKeluar, mulai] = useTransition();
+  // Tetap `true` sampai halaman berpindah; kembali `false` bila logout gagal.
+  const [sedangKeluar, setSedangKeluar] = useState(false);
 
-  const keluar = () =>
-    mulai(async () => {
-      await authClient.signOut();
-      router.push("/login");
-      router.refresh();
-    });
+  // Muat ulang penuh ke /login, jadi tampilan pengguna ini tidak tersisa di
+  // peramban (penting di komputer yang dipakai bersama). Bila gagal, tetap di
+  // halaman ini dengan toast (Toaster ada di layout aplikasi).
+  const keluar = async () => {
+    setSedangKeluar(true);
+    if (!(await keluarDanMuatUlang())) {
+      toast.error(PESAN_GAGAL_KELUAR);
+      setSedangKeluar(false);
+    }
+  };
 
   return (
     <DropdownMenu>
@@ -69,6 +75,10 @@ export function ProfilPengguna({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/ganti-sandi")}>
+          <KeyRound />
+          Ganti kata sandi
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={sedangKeluar} onClick={keluar}>
           <LogOut />
           {sedangKeluar ? "Keluar..." : "Keluar"}

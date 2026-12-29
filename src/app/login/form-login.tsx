@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { tujuanSetelahMasuk } from "@/lib/tujuan-aman";
 
 const skemaLogin = z.object({
   username: z.string().trim().min(1, "Username wajib diisi."),
@@ -17,17 +18,11 @@ const skemaLogin = z.object({
 
 type InputLogin = z.infer<typeof skemaLogin>;
 
-/** Hanya izinkan path internal agar tidak bisa dipakai untuk open redirect. */
-function tujuanAman(nilai: string | null): string {
-  if (nilai && nilai.startsWith("/") && !nilai.startsWith("//") && !nilai.startsWith("/\\")) {
-    return nilai;
-  }
-  return "/dashboard";
-}
 
 export function FormLogin() {
   const router = useRouter();
-  const tujuan = tujuanAman(useSearchParams().get("callbackURL"));
+  // /login dan /ganti-sandi bukan tujuan setelah masuk: diganti /dashboard.
+  const tujuan = tujuanSetelahMasuk(useSearchParams().get("callbackURL"));
   const [galat, setGalat] = useState<string | null>(null);
 
   const form = useForm<InputLogin>({
@@ -39,7 +34,14 @@ export function FormLogin() {
     setGalat(null);
     const { error } = await authClient.signIn.username(data);
     if (error) {
-      setGalat("Username atau kata sandi salah.");
+      // 403: akun tidak terhubung ke pegawai aktif (hook di src/lib/auth.ts).
+      setGalat(
+        error.status === 403 && error.message
+          ? error.message
+          : error.status === 429
+            ? "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+            : "Username atau kata sandi salah.",
+      );
       return;
     }
     router.push(tujuan);

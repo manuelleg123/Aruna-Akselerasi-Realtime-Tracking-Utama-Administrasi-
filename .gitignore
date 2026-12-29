@@ -51,3 +51,8 @@ next-env.d.ts
 
 # log aplikasi
 /logs
+
+# backup database (npm run db:backup), berisi data pegawai dan hash kata sandi
+/backups
+*.sql.gz
+*.sql.gz.partial
