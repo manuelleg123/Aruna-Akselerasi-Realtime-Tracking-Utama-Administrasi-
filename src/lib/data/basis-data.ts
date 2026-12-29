@@ -1,0 +1,249 @@
+import "server-only";
+import { cache } from "react";
+import type { Prisma } from "@/generated/prisma/client";
+import { bolehBuka } from "@/lib/alur/akses";
+import { batasTahapDari } from "@/lib/alur/tahap";
+import type { Kalender } from "@/lib/alur/kalender";
+import { TIM, type Berkas, type DataAruna, type KunciMenu, type Pegawai, type Tim } from "@/lib/alur/tipe";
+import { tanggalWIT } from "@/lib/alur/waktu";
+import {
+  hakAksesUntukKlien,
+  kePengguna,
+  lingkupLacak,
+  type IdentitasKlien,
+} from "@/lib/data/identitas";
+import { ambilDataDashboard, ambilLamaProsesTahap } from "@/lib/data/kueri";
+import { keBerkas, keKalender } from "@/lib/data/pemeta";
+import { prisma } from "@/lib/prisma";
+import { ambilHakAkses, ambilIdentitas } from "@/lib/sesi";
+
+/*
+ * Lapisan baca dari database (Tahap 3 issue backend). Setiap fungsi yang
+ * diekspor memeriksa sendiri identitas dan hak menu pemanggil, lalu hanya
+ * mengembalikan data yang boleh dilihatnya. Hasilnya dikirim ke peramban,
+ * jadi jangan menambah kolom yang tidak dibutuhkan halaman.
+ */
+
+/** Data halaman yang dikirim ke peramban: bagian dari `DataAruna`. */
+export type DataHalaman = Partial<Omit<DataAruna, "hakAkses">>;
+
+const INCLUDE_BERKAS = {
+  pelaksana: { select: { nama: true } },
+  penerima: { select: { nama: true } },
+  tim: { select: { nama: true } },
+  kegiatan: { select: { nama: true } },
+  tujuan: { select: { nama: true } },
+  kelengkapan: { select: { kode: true, nilai: true } },
+  pemeriksaan: { select: { kode: true, nilai: true, catatan: true, catatanSebelumnya: true } },
+  riwayat: {
+    select: {
+      id: true,
+      jenis: true,
+      tahapKembali: true,
+      keterangan: true,
+      waktu: true,
+      oleh: { select: { nama: true } },
+      butir: { select: { kode: true, catatan: true } },
+    },
+    orderBy: [{ waktu: "asc" }, { id: "asc" }],
+  },
+} satisfies Prisma.BerkasInclude;
+
+/** Berkas urut dari yang paling lama dicatat, sama seperti data dummy. */
+async function cariBerkas(where: Prisma.BerkasWhereInput = {}): Promise<Berkas[]> {
+  const baris = await prisma.berkas.findMany({ where, include: INCLUDE_BERKAS, orderBy: { id: "asc" } });
+  return baris.map(keBerkas);
+}
+
+/** Hari libur dan batas waktu dari tabel (keputusan desain nomor 7). */
+export const ambilKalender = cache(async (): Promise<Kalender> => {
+  const [libur, batas] = await Promise.all([
+    prisma.hariLibur.findMany({ select: { tanggal: true } }),
+    prisma.batasWaktu.findMany(),
+  ]);
+  return keKalender(libur, batas);
+});
+
+/** Identitas aktif yang boleh membuka `menu`. Lapis kedua setelah penjaga halaman. */
+async function wajibMenu(menu: KunciMenu) {
+  const identitas = await ambilIdentitas();
+  if (identitas.status !== "aktif" || identitas.wajibGantiSandi) {
+    throw new Error("Akses data ditolak: akun belum boleh memakai aplikasi.");
+  }
+  if (!bolehBuka(identitas.pengguna, await ambilHakAkses(), menu)) {
+    throw new Error(`Akses data ditolak: menu ${menu}.`);
+  }
+  return identitas;
+}
+
+function timSah(nama: string | undefined): Tim {
+  return (TIM as readonly string[]).includes(nama ?? "") ? (nama as Tim) : "Umum";
+}
+
+/** Pegawai aktif sebagai calon pelaksana. Tanpa tim dicatat sebagai Umum. */
+async function cariPegawai(where: Prisma.PegawaiWhereInput = {}): Promise<Pegawai[]> {
+  const baris = await prisma.pegawai.findMany({
+    where: { aktif: true, ...where },
+    select: { nama: true, tim: { select: { nama: true } } },
+    orderBy: { id: "asc" },
+  });
+  return baris.map((p) => ({ nama: p.nama, tim: timSah(p.tim?.nama) }));
+}
+
+/** Dashboard: hanya hasil ringkasan yang sudah dihitung di server. */
+export async function ambilDataDashboardDb(sekarang: string) {
+  await wajibMenu("dashboard");
+  const [berkas, kalender] = await Promise.all([cariBerkas(), ambilKalender()]);
+  return {
+    ringkasan: ambilDataDashboard({ berkas }, sekarang, kalender),
+    lamaTahap: ambilLamaProsesTahap({ berkas }, kalender),
+    batasTahap: batasTahapDari(kalender),
+  };
+}
+
+/** Daftar Pengajuan Berkas: semua berkas. Saringan dan halaman di peramban. */
+export async function ambilDataRegister(): Promise<DataHalaman> {
+  await wajibMenu("register");
+  const [berkas, kegiatan] = await Promise.all([
+    cariBerkas(),
+    prisma.kegiatan.findMany({ select: { nama: true }, orderBy: { id: "asc" } }),
+  ]);
+  return { berkas, kegiatan: kegiatan.map((k) => k.nama) };
+}
+
+/** Detail satu berkas menurut nomornya. */
+export async function ambilDataDetail(nomor: string): Promise<DataHalaman> {
+  await wajibMenu("register");
+  return { berkas: await cariBerkas({ nomor }) };
+}
+
+/** Serah Terima: pelaksana, kegiatan, dan tujuan yang aktif, serta nomor urut berikutnya. */
+export async function ambilDataSerahTerima(sekarang: string): Promise<DataHalaman> {
+  await wajibMenu("serah-terima");
+  const tahun = Number(tanggalWIT(sekarang).slice(0, 4));
+  const [pegawai, kegiatan, tujuan, nomor] = await Promise.all([
+    cariPegawai(),
+    prisma.kegiatan.findMany({ where: { aktif: true }, select: { nama: true }, orderBy: { id: "asc" } }),
+    prisma.tujuan.findMany({ where: { aktif: true }, select: { nama: true }, orderBy: { id: "asc" } }),
+    prisma.penomoranBerkas.findUnique({ where: { tahun } }),
+  ]);
+  return {
+    pegawai,
+    kegiatan: kegiatan.map((k) => k.nama),
+    distrik: tujuan.map((t) => t.nama),
+    urutBerkas: (nomor?.nomorTerakhir ?? 0) + 1,
+  };
+}
+
+/**
+ * Lacak SPJ, dibatasi di server menurut identitas yang login:
+ * - Pelaksana (bukan Administrator): hanya berkas miliknya.
+ * - PJ (bukan Administrator): berkas timnya, berkas anggota timnya, dan miliknya.
+ * - Role lain dan Administrator: semua berkas.
+ */
+export async function ambilDataLacak(): Promise<DataHalaman> {
+  const identitas = await wajibMenu("lacak");
+  const { pengguna, pegawaiId } = identitas;
+
+  const lingkup = lingkupLacak(pengguna);
+  if (lingkup === "diri") {
+    return { berkas: await cariBerkas({ pelaksanaId: pegawaiId }), pegawai: [] };
+  }
+
+  if (lingkup === "tim") {
+    const diri = await prisma.pegawai.findUniqueOrThrow({
+      where: { id: pegawaiId },
+      select: { timId: true },
+    });
+    if (diri.timId === null) {
+      return { berkas: await cariBerkas({ pelaksanaId: pegawaiId }), pegawai: [] };
+    }
+    const anggota = await prisma.pegawai.findMany({
+      where: { timId: diri.timId, aktif: true },
+      select: { id: true },
+    });
+    const [berkas, pegawai] = await Promise.all([
+      cariBerkas({
+        OR: [
+          { timId: diri.timId },
+          { pelaksanaId: { in: [pegawaiId, ...anggota.map((a) => a.id)] } },
+        ],
+      }),
+      cariPegawai({ timId: diri.timId }),
+    ]);
+    return { berkas, pegawai };
+  }
+
+  const [berkas, pegawai] = await Promise.all([cariBerkas(), cariPegawai()]);
+  return { berkas, pegawai };
+}
+
+/** Panel Admin: pengguna (pegawai aktif berakun) dan pegawai tanpa akun. Hanya Administrator. */
+export async function ambilDataAdmin(): Promise<DataHalaman> {
+  await wajibMenu("admin");
+  const baris = await prisma.pegawai.findMany({
+    where: { aktif: true },
+    select: {
+      id: true,
+      userId: true,
+      nama: true,
+      jabatan: true,
+      role: true,
+      admin: true,
+      aktif: true,
+      wajibGantiSandi: true,
+      tim: { select: { nama: true } },
+      penunjukan: { select: { jabatan: true } },
+    },
+    orderBy: { id: "asc" },
+  });
+  const pengguna = baris.filter((p) => p.userId).map(kePengguna);
+  const pegawai = baris
+    .filter((p) => !p.userId)
+    .map((p) => ({ nama: p.nama, tim: timSah(p.tim?.nama) }));
+  const terakhir = Math.max(0, ...baris.map((p) => p.id));
+  return { pengguna, pegawai, urutPengguna: terakhir + 1 };
+}
+
+/**
+ * Data sesi untuk layout aplikasi (sidebar, pratinjau, hitungan hari kerja di
+ * peramban). `null` bila akun belum boleh memakai aplikasi; halamannya sendiri
+ * yang mengarahkan.
+ */
+export async function ambilIdentitasKlien(): Promise<IdentitasKlien | null> {
+  const identitas = await ambilIdentitas();
+  if (identitas.status !== "aktif" || identitas.wajibGantiSandi) return null;
+  const pengembangan = process.env.NODE_ENV !== "production";
+  const [hakAkses, kalender, pratinjau] = await Promise.all([
+    ambilHakAkses(),
+    ambilKalender(),
+    pengembangan ? ambilPenggunaPratinjau() : Promise.resolve([]),
+  ]);
+  return {
+    pengguna: identitas.pengguna,
+    // Pratinjau role (mode pengembangan) butuh matriks lengkap untuk role lain.
+    hakAkses: hakAksesUntukKlien(identitas.pengguna, hakAkses, pengembangan),
+    kalender,
+    pratinjau,
+  };
+}
+
+/** Pegawai aktif berakun, untuk pilihan pratinjau role. Hanya mode pengembangan. */
+async function ambilPenggunaPratinjau() {
+  const baris = await prisma.pegawai.findMany({
+    where: { aktif: true, userId: { not: null } },
+    select: {
+      id: true,
+      nama: true,
+      jabatan: true,
+      role: true,
+      admin: true,
+      aktif: true,
+      wajibGantiSandi: true,
+      tim: { select: { nama: true } },
+      penunjukan: { select: { jabatan: true } },
+    },
+    orderBy: { id: "asc" },
+  });
+  return baris.map(kePengguna);
+}

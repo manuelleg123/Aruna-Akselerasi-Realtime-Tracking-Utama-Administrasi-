@@ -5,15 +5,12 @@ import { id as localeId } from "date-fns/locale";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  HARI_LIBUR_SEMENTARA,
-  selisihHariKerja,
-  tambahHariKerja,
-} from "@/lib/hari-kerja";
+import { selisihHariKerja, tambahHariKerja } from "@/lib/hari-kerja";
 
 const tampil = (d: Date) => format(d, "EEEE, d MMMM yyyy", { locale: localeId });
 
-export function DemoHariKerja({ hariIni }: { hariIni: string }) {
+/** `hariLibur` dari tabel hari_libur. */
+export function DemoHariKerja({ hariIni, hariLibur }: { hariIni: string; hariLibur: readonly string[] }) {
   const [mulai, setMulai] = useState(hariIni);
   const [jumlah, setJumlah] = useState("5");
   const [akhir, setAkhir] = useState(hariIni);
@@ -39,7 +36,7 @@ export function DemoHariKerja({ hariIni }: { hariIni: string }) {
         </div>
         <p className="text-sm">
           Hasil:{" "}
-          <strong>{bisaTambah ? tampil(tambahHariKerja(tglMulai, n)) : "masukan tidak valid"}</strong>
+          <strong>{bisaTambah ? tampil(tambahHariKerja(tglMulai, n, hariLibur)) : "masukan tidak valid"}</strong>
         </p>
       </div>
 
@@ -51,14 +48,14 @@ export function DemoHariKerja({ hariIni }: { hariIni: string }) {
         <p className="text-sm">
           Selisih dari tanggal mulai:{" "}
           <strong>
-            {bisaSelisih ? `${selisihHariKerja(tglMulai, tglAkhir)} hari kerja` : "masukan tidak valid"}
+            {bisaSelisih ? `${selisihHariKerja(tglMulai, tglAkhir, hariLibur)} hari kerja` : "masukan tidak valid"}
           </strong>
         </p>
       </div>
 
       <p className="text-xs text-muted-foreground md:col-span-2">
-        Akhir pekan dan hari libur dilewati. Daftar libur sementara:{" "}
-        {HARI_LIBUR_SEMENTARA.join(", ")}.
+        Akhir pekan dan hari libur dilewati. Hari libur dari tabel hari_libur:{" "}
+        {hariLibur.join(", ")}.
       </p>
     </div>
   );

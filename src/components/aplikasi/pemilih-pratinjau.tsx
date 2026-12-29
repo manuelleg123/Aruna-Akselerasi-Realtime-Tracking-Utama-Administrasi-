@@ -8,15 +8,15 @@ import {
 } from "@/components/ui/native-select";
 import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
 import { namaPendek } from "@/lib/alur/status";
-import { ROLE } from "@/lib/alur/tipe";
-import { PRATINJAU_AKTIF, useDataAruna, useIdentitas } from "./penyedia-data";
+import { ROLE, type Pengguna } from "@/lib/alur/tipe";
+import { PRATINJAU_AKTIF, useIdentitas, usePratinjau } from "./penyedia-data";
 
 const AKUN_LOGIN = "";
 
 /**
- * Pilihan pengguna dummy di bilah atas. Khusus mode pengembangan, sampai
+ * Pilihan pegawai berakun di bilah atas. Khusus mode pengembangan, sampai
  * Tahap 6 issue backend. Bawaannya akun yang login. Hanya mengubah tampilan:
- * server tetap memeriksa hak menu menurut akun yang login.
+ * server tetap memeriksa hak menu dan membatasi data menurut akun yang login.
  */
 export function PemilihPratinjau() {
   if (!PRATINJAU_AKTIF) return null;
@@ -26,11 +26,11 @@ export function PemilihPratinjau() {
 function IsiPemilih() {
   const identitas = useIdentitas();
   if (!identitas) return null;
-  return <Pemilih namaLogin={identitas.pengguna.nama} />;
+  return <Pemilih namaLogin={identitas.pengguna.nama} daftarPengguna={identitas.pratinjau} />;
 }
 
-function Pemilih({ namaLogin }: { namaLogin: string }) {
-  const { data, idPratinjau, pilihPengguna } = useDataAruna();
+function Pemilih({ namaLogin, daftarPengguna }: { namaLogin: string; daftarPengguna: Pengguna[] }) {
+  const { idPratinjau, pilihPengguna } = usePratinjau();
 
   return (
     <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -46,10 +46,10 @@ function Pemilih({ namaLogin }: { namaLogin: string }) {
           Akun login · {namaPendek(namaLogin)}
         </NativeSelectOption>
         {ROLE.map((role) => {
-          const daftar = data.pengguna.filter((u) => u.role === role);
+          const daftar = daftarPengguna.filter((u) => u.role === role);
           if (daftar.length === 0) return null;
           return (
-            <NativeSelectOptGroup key={role} label={`Dummy: ${LABEL_ROLE[role]}`}>
+            <NativeSelectOptGroup key={role} label={LABEL_ROLE[role]}>
               {daftar.map((u) => (
                 <NativeSelectOption key={u.id} value={u.id}>
                   {namaPendek(u.nama)} · {u.jabatan}

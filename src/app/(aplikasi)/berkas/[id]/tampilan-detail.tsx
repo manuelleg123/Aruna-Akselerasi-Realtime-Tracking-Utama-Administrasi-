@@ -29,8 +29,8 @@ function Bagian({ judul, children }: { judul: string; children: React.ReactNode 
 }
 
 export function TampilanDetail({ id }: { id: string }) {
-  const { data, pengguna, kirim } = useDataAruna();
-  const detail = ambilDetailBerkas(data, id);
+  const { data, pengguna, kirim, kalender } = useDataAruna();
+  const detail = ambilDetailBerkas(data, id, kalender);
 
   const kembali = (
     <Button

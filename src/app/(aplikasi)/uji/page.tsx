@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Wadah } from "@/components/wadah";
+import { ambilKalender } from "@/lib/data/basis-data";
 import { prisma } from "@/lib/prisma";
 import { KartuAksesDitolak } from "@/components/aplikasi/wajib-akses";
 import { menuDiizinkan } from "@/lib/alur/akses";
@@ -58,7 +59,7 @@ async function IsiUji() {
       />
     );
   }
-  const data = await ambilData();
+  const [data, kalender] = await Promise.all([ambilData(), ambilKalender()]);
   const hariIni = format(new Date(), "yyyy-MM-dd");
 
   return (
@@ -98,7 +99,7 @@ async function IsiUji() {
         paket={["date-fns"]}
         keterangan="Menambah N hari kerja dan menghitung selisih hari kerja (Senin sampai Jumat)."
       >
-        <DemoHariKerja hariIni={hariIni} />
+        <DemoHariKerja hariIni={hariIni} hariLibur={kalender.hariLibur} />
       </Bagian>
 
       <p className="text-xs text-muted-foreground">

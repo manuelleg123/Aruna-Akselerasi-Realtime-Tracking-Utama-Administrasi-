@@ -1,5 +1,6 @@
 import { labelButirKelengkapan } from "./checklist";
 import { entriTerakhir, posisiBerkas, riwayatStatus, STATUS_LOLOS_PPK } from "./status";
+import { KALENDER_BAWAAN, type Kalender } from "./kalender";
 import { tertahan, type Perhatian } from "./tahap";
 import {
   KODE_STATUS,
@@ -38,7 +39,7 @@ export type InfoBerkas = {
 const hasilKe = (daftar: EntriRiwayat[], lolos: KodeStatus, tahap: Tahap) =>
   daftar.find((e) => e.jenis === lolos || (e.jenis === "dikembalikan" && e.tahap === tahap));
 
-export function infoBerkas(berkas: Berkas): InfoBerkas {
+export function infoBerkas(berkas: Berkas, kalender: Kalender = KALENDER_BAWAAN): InfoBerkas {
   const daftar = riwayatStatus(berkas);
   const pertama = daftar[0];
   const hasilPPK = hasilKe(daftar, "diteruskan_ppspm", "ppk");
@@ -48,12 +49,12 @@ export function infoBerkas(berkas: Berkas): InfoBerkas {
 
   return {
     diserahkan: pertama.waktu,
-    batas: batasPemasukan(berkas.selesai),
-    terlambat: hariTerlambat(berkas.selesai, pertama.waktu),
+    batas: batasPemasukan(berkas.selesai, kalender),
+    terlambat: hariTerlambat(berkas.selesai, pertama.waktu, kalender),
     terakhir: entriTerakhir(berkas),
     lolosPertama: hasilPPK ? hasilPPK.jenis === "diteruskan_ppspm" : null,
     lengkapSaatDiserahkan: hasilKelengkapan ? hasilKelengkapan.jenis === "diteruskan_ppk" : null,
-    lamaPenyelesaian: lolosPPK ? hariKerjaAntara(pertama.waktu, lolosPPK.waktu) : null,
+    lamaPenyelesaian: lolosPPK ? hariKerjaAntara(pertama.waktu, lolosPPK.waktu, kalender) : null,
     kembali: Object.fromEntries(
       TAHAP_KEMBALI.map((t) => [t, kembali.filter((e) => e.tahap === t).length]),
     ) as Record<Tahap, number>,
@@ -61,8 +62,12 @@ export function infoBerkas(berkas: Berkas): InfoBerkas {
   };
 }
 
-export function perluPerhatian(berkas: Berkas, sekarang: string | Date): string | null {
-  return tertahan(berkas, sekarang)?.alasan ?? null;
+export function perluPerhatian(
+  berkas: Berkas,
+  sekarang: string | Date,
+  kalender: Kalender = KALENDER_BAWAAN,
+): string | null {
+  return tertahan(berkas, sekarang, kalender)?.alasan ?? null;
 }
 
 /**
@@ -70,9 +75,13 @@ export function perluPerhatian(berkas: Berkas, sekarang: string | Date): string 
  * dashboard dan saringan "Perlu perhatian" di Daftar Pengajuan Berkas agar
  * jumlahnya sama.
  */
-export function daftarPerhatian(semua: readonly Berkas[], sekarang: string | Date): Perhatian[] {
+export function daftarPerhatian(
+  semua: readonly Berkas[],
+  sekarang: string | Date,
+  kalender: Kalender = KALENDER_BAWAAN,
+): Perhatian[] {
   return semua
-    .map((b) => tertahan(b, sekarang))
+    .map((b) => tertahan(b, sekarang, kalender))
     .filter((x): x is Perhatian => x !== null)
     .sort((a, b) => b.hari - a.hari || a.berkas.id.localeCompare(b.berkas.id));
 }
@@ -110,8 +119,9 @@ export type RingkasanDashboard = {
 export function ringkasDashboard(
   semua: readonly Berkas[],
   sekarang: string | Date,
+  kalender: Kalender = KALENDER_BAWAAN,
 ): RingkasanDashboard {
-  const info = new Map(semua.map((b) => [b.id, infoBerkas(b)]));
+  const info = new Map(semua.map((b) => [b.id, infoBerkas(b, kalender)]));
   const ambil = (b: Berkas) => info.get(b.id)!;
 
   const diperiksa = semua.filter((b) => ambil(b).lolosPertama !== null);
@@ -133,7 +143,7 @@ export function ringkasDashboard(
   return {
     totalBerkas: semua.length,
     berkasBerjalan: semua.filter((b) => b.status !== "selesai").length,
-    perhatian: daftarPerhatian(semua, sekarang),
+    perhatian: daftarPerhatian(semua, sekarang, kalender),
     lolosPertama: {
       jumlah: diperiksa.filter((b) => ambil(b).lolosPertama).length,
       dari: diperiksa.length,

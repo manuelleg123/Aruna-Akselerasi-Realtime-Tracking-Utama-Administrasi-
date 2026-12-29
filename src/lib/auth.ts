@@ -14,8 +14,11 @@ export const auth = betterAuth({
     // Akun dibuat oleh admin (atau lewat seed), bukan daftar mandiri.
     disableSignUp: true,
   },
-  // Login hanya lewat username; endpoint login email dimatikan.
-  disabledPaths: ["/sign-in/email"],
+  // Login hanya lewat username; endpoint login email dimatikan. Pengguna juga
+  // tidak boleh mengubah nama, username, atau data akunnya sendiri
+  // (/update-user) dan tidak boleh menebak username yang terdaftar
+  // (/is-username-available). Data akun diubah Administrator (Tahap 5).
+  disabledPaths: ["/sign-in/email", "/update-user", "/is-username-available"],
   databaseHooks: {
     session: {
       create: {

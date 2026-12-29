@@ -17,7 +17,7 @@ type NamaIsian = keyof InputSerahTerima;
 
 export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   const router = useRouter();
-  const { data, pengguna, kirim } = useDataAruna();
+  const { data, pengguna, kirim, kalender } = useDataAruna();
   const pelaksana = daftarPelaksana(data);
   const hariIni = tanggalWIT(sekarang);
 
@@ -41,7 +41,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
     if (h.ok && h.idBerkas) router.push(`/berkas/${h.idBerkas}`);
   });
   const tanggalSah = /^\d{4}-\d{2}-\d{2}$/.test(selesai ?? "");
-  const terlambat = tanggalSah ? hariTerlambat(selesai, sekarang) : 0;
+  const terlambat = tanggalSah ? hariTerlambat(selesai, sekarang, kalender) : 0;
 
   const isian = (
     name: NamaIsian,
@@ -112,7 +112,7 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
       <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm" aria-live="polite">
         {tanggalSah ? (
           <>
-            Batas pemasukan: <b>{formatTanggal(batasPemasukan(selesai))}</b> · Diserahkan sekarang:{" "}
+            Batas pemasukan: <b>{formatTanggal(batasPemasukan(selesai, kalender))}</b> · Diserahkan sekarang:{" "}
             <b>{formatWaktu(sekarang)}</b> ·{" "}
             {terlambat > 0 ? (
               <span className="font-medium text-destructive">Terlambat {terlambat} hari kerja</span>

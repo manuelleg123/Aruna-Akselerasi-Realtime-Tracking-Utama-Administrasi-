@@ -66,7 +66,8 @@ function KartuSPJ({
   tampilkanNama: boolean;
   onBuka: () => void;
 }) {
-  const info = infoBerkas(b);
+  const { kalender } = useDataAruna();
+  const info = infoBerkas(b, kalender);
   return (
     <li>
       <button
@@ -109,7 +110,8 @@ function ModalSPJ({
 }
 
 function IsiModalSPJ({ berkas: b }: { berkas: Berkas }) {
-  const info = infoBerkas(b);
+  const { kalender } = useDataAruna();
+  const info = infoBerkas(b, kalender);
   const baris: [string, React.ReactNode][] = [
     ["Kegiatan", b.kegiatan],
     ["Pelaksana", b.pelaksana],

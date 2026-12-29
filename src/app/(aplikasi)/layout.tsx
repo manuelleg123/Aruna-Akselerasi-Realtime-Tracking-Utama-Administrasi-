@@ -4,7 +4,8 @@ import { PenyediaDataAruna } from "@/components/aplikasi/penyedia-data";
 import { ProfilMemuat, ProfilPengguna } from "@/components/aplikasi/profil-pengguna";
 import { Toaster } from "@/components/ui/sonner";
 import { LABEL_ADMIN, LABEL_ROLE } from "@/lib/alur/akses";
-import { ambilIdentitas, ambilIdentitasKlien } from "@/lib/sesi";
+import { ambilIdentitasKlien } from "@/lib/data/basis-data";
+import { ambilIdentitas } from "@/lib/sesi";
 
 /**
  * Layout semua halaman yang wajib login.
@@ -17,7 +18,8 @@ import { ambilIdentitas, ambilIdentitasKlien } from "@/lib/sesi";
  *
  * Identitas akun dikirim ke klien sebagai promise tanpa ditunggu, lalu dibaca
  * di dalam <Suspense> (sidebar, pratinjau, isi halaman), agar shell tetap
- * masuk static shell. Data berkas masih dummy di peramban sampai Tahap 3.
+ * masuk static shell. Data berkas tiap halaman dibaca dari database oleh
+ * halamannya sendiri (src/lib/data/basis-data.ts).
  */
 export default function LayoutAplikasi({ children }: LayoutProps<"/">) {
   return (

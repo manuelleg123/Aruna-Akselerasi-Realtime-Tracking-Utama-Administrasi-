@@ -1,8 +1,9 @@
 import { format, parseISO } from "date-fns";
 import { selisihHariKerja, tambahHariKerja } from "@/lib/hari-kerja";
+import { BATAS_WAKTU_BAWAAN, KALENDER_BAWAAN, type Kalender } from "./kalender";
 
-/** Batas pemasukan SPJ: surat tugas berakhir + 5 hari kerja. */
-export const HARI_BATAS_PEMASUKAN = 5;
+/** Batas pemasukan SPJ bawaan: surat tugas berakhir + 5 hari kerja. Di aplikasi dari tabel batas_waktu. */
+export const HARI_BATAS_PEMASUKAN = BATAS_WAKTU_BAWAAN.pemasukan;
 
 const formatTanggalWIT = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Jayapura",
@@ -26,20 +27,36 @@ function keTanggal(tanggal: string): Date {
 }
 
 /** Batas pemasukan ("yyyy-MM-dd") dari tanggal surat tugas berakhir. */
-export function batasPemasukan(selesaiST: string): string {
-  return format(tambahHariKerja(keTanggal(selesaiST), HARI_BATAS_PEMASUKAN), "yyyy-MM-dd");
+export function batasPemasukan(selesaiST: string, kalender: Kalender = KALENDER_BAWAAN): string {
+  return format(
+    tambahHariKerja(keTanggal(selesaiST), kalender.batas.pemasukan, kalender.hariLibur),
+    "yyyy-MM-dd",
+  );
 }
 
 /** Hari kerja keterlambatan penyerahan. 0 = tepat waktu. */
-export function hariTerlambat(selesaiST: string, diserahkan: string | Date): number {
+export function hariTerlambat(
+  selesaiST: string,
+  diserahkan: string | Date,
+  kalender: Kalender = KALENDER_BAWAAN,
+): number {
   const selisih = selisihHariKerja(
-    keTanggal(batasPemasukan(selesaiST)),
+    keTanggal(batasPemasukan(selesaiST, kalender)),
     keTanggal(tanggalWIT(diserahkan)),
+    kalender.hariLibur,
   );
   return Math.max(0, selisih);
 }
 
 /** Hari kerja dari waktu `dari` sampai `sampai` (menurut tanggal WIT). */
-export function hariKerjaAntara(dari: string | Date, sampai: string | Date): number {
-  return selisihHariKerja(keTanggal(tanggalWIT(dari)), keTanggal(tanggalWIT(sampai)));
+export function hariKerjaAntara(
+  dari: string | Date,
+  sampai: string | Date,
+  kalender: Pick<Kalender, "hariLibur"> = KALENDER_BAWAAN,
+): number {
+  return selisihHariKerja(
+    keTanggal(tanggalWIT(dari)),
+    keTanggal(tanggalWIT(sampai)),
+    kalender.hariLibur,
+  );
 }

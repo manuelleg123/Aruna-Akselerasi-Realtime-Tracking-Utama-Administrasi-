@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini di **tahap tampilan dengan data dummy**. Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah bisa dicoba dengan data contoh di sisi klien, agar alur dan layar bisa disetujui sebelum skema database dan backend dikerjakan. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
+Repositori ini sedang **memindahkan data ke database** (issue backend di `docs/backend/issue.md`). Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah membaca data dari MySQL/MariaDB; tombol yang mengubah data masih menyimpan perubahan di memori peramban sampai Tahap 4. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -90,7 +90,7 @@ Berkas dummy untuk pengembangan:
 - **Pegawai dengan `wajib_ganti_sandi`** (semua akun dari seed) diarahkan ke `/ganti-sandi` dari halaman mana pun sampai kata sandinya diganti, dan server action-nya ditolak. Halaman itu dan tombol keluar tetap bisa dipakai.
 - **Pegawai nonaktif, atau akun yang tidak terhubung ke pegawai**, tidak bisa login (ditolak dengan pesan oleh hook sesi di `src/lib/auth.ts`). Bila sesinya masih ada, setiap halaman mengarahkan ke `/akun-ditolak` dan server action ditolak.
 
-**Pratinjau role** (pilihan di bilah atas) hanya ada di `npm run dev` sampai Tahap 6. Bawaannya akun yang login; pilihan lain adalah pengguna dummy (Harry sebagai PPSPM, Wahyu sebagai PPK, Ikhsan sebagai Bendahara, Dewi sebagai Kasubbag Umum, Cynthia, Cahyani, Adi, Ailsa). Pratinjau hanya mengubah tampilan di peramban: server tetap memeriksa hak menu menurut akun yang login, jadi untuk mencoba menu role lain, login dengan akun role itu. Data dummy (55 berkas) masih disimpan di peramban sampai Tahap 3 dan kembali ke awal setiap halaman dimuat ulang.
+**Pratinjau role** (pilihan di bilah atas) hanya ada di `npm run dev` sampai Tahap 6. Bawaannya akun yang login; pilihan lain adalah pegawai aktif yang punya akun. Pratinjau hanya mengubah tampilan di peramban: server tetap memeriksa hak menu dan membatasi data menurut akun yang login, jadi untuk mencoba menu atau data role lain, login dengan akun role itu.
 
 ## Alur berkas
 
@@ -112,7 +112,7 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 
 - Berkas bisa dikembalikan dari tiga tahap: pemeriksaan kelengkapan, PPK, dan PPSPM. Bendahara tidak mengembalikan berkas. Serah ulang selalu mulai lagi dari pemeriksaan kelengkapan, lalu PPK, lalu PPSPM.
 - Saat serah ulang diterima, butir kelengkapan "Tidak ada" dan butir PPK "Perlu perbaikan" dikosongkan; catatan PPK lama tampil sebagai "Catatan sebelumnya", dan catatan PPSPM terakhir tampil di atas checklist PPK.
-- Batas per tahap (`BATAS_TAHAP` di `src/lib/alur/tahap.ts`): Tim Administrasi 2, PPK 5, PPSPM 2, Bendahara 5, pelaksana (perbaikan) 3 hari kerja, dihitung sejak berkas masuk tahap itu. Melebihi batas masuk "Perlu perhatian".
+- Batas per tahap dibaca dari tabel `batas_waktu` (bawaan di `BATAS_WAKTU_BAWAAN`, `src/lib/alur/kalender.ts`): Tim Administrasi 2, PPK 5, PPSPM 2, Bendahara 5, pelaksana (perbaikan) 3 hari kerja, dihitung sejak berkas masuk tahap itu. Melebihi batas masuk "Perlu perhatian". Batas pemasukan (5 hari kerja setelah surat tugas berakhir) dan hari libur juga dari tabel; mengubahnya ikut mengubah angka lama karena keterlambatan dan KPI dihitung saat dibaca.
 
 ## Halaman
 
@@ -133,7 +133,7 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 
 Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
 
-Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin. Untuk sekarang caranya lewat seed.
+Pendaftaran mandiri dan login lewat email dimatikan. Endpoint Better Auth `/update-user` (mengubah nama atau username sendiri) dan `/is-username-available` (menebak username terdaftar) juga dimatikan (`disabledPaths` di `src/lib/auth.ts`). Akun baru dibuat oleh admin. Untuk sekarang caranya lewat seed.
 
 ## Perintah
 
@@ -182,10 +182,12 @@ src/
   lib/username.ts    aturan username (tanda hubung diizinkan)
   lib/nomor-berkas.ts format dan urai nomor SPJ-YY-NNN
   lib/tujuan-aman.ts tujuan callbackURL yang aman (bukan open redirect)
-  lib/hari-kerja.ts  tambah dan selisih hari kerja, daftar libur sementara
+  lib/hari-kerja.ts  tambah dan selisih hari kerja (daftar libur sementara hanya bawaan untuk test)
   lib/alur/          tipe data (kontrak backend) dan helper alur murni: status, checklist,
                      waktu, batas dan lama per tahap (tahap.ts), aksi yang boleh, hak akses, KPI, lacak
-  lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah),
+  lib/data/          lapisan data: basis-data.ts (baca dari database, dibatasi menurut akun), pemeta.ts
+                     (baris database ke Berkas dan Kalender), kueri.ts (hitungan murni atas data yang
+                     sudah dimuat), aksi.ts (ubah, masih di memori), dummy.ts (data contoh untuk test),
                      identitas.ts (pemetaan pegawai ke Pengguna, keputusan akses)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
@@ -196,7 +198,7 @@ src/
   app/(aplikasi)/uji/ halaman uji dependency
   app/ganti-sandi/   ganti kata sandi (di luar app shell)
   app/akun-ditolak/  pesan akun nonaktif (di luar app shell)
-  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data dummy,
+  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data (identitas, data halaman, perubahan di memori),
                      pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
   components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
@@ -217,15 +219,16 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **PPK, PPSPM, dan Bendahara adalah penunjukan** (`Pengguna.ppk`, `.ppspm`, `.bendahara`), masing-masing satu orang dari role Pengelola keuangan, dan harus tiga orang berbeda (`JABATAN` di `src/lib/alur/akses.ts`). Mengubah role orangnya dari Pengelola keuangan mencabut penunjukannya. Ketiganya boleh merangkap Administrator.
 - **Administrator adalah penunjukan, bukan role.** Seperti PPK, PPSPM, dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
-- **Lapisan data tahap tampilan.** Halaman membaca lewat `src/lib/data/kueri.ts` dan mengubah data lewat `jalankanAksi` di `src/lib/data/aksi.ts`. Keduanya fungsi murni atas `DataAruna` yang disimpan `PenyediaDataAruna` di klien. `jalankanAksi` sudah memeriksa hak (Tim Administrasi, PPK, PPSPM, Bendahara, Kasubbag, admin) seperti yang nanti dilakukan server action, termasuk batas dua Administrator; di backend isinya diganti Prisma dan server action dengan tipe yang sama.
+- **Lapisan data.** Setiap halaman membaca dari database di server lewat `src/lib/data/basis-data.ts` dan hanya mengirim data yang boleh dilihat: Dashboard hanya hasil ringkasan yang dihitung di server; Daftar Pengajuan Berkas dan detail semua berkas; Lacak SPJ dibatasi menurut akun (pelaksana miliknya, PJ timnya, role lain dan Administrator semua); Serah Terima daftar pelaksana, kegiatan, dan tujuan yang aktif; Panel Admin pengguna dan matriks hak akses, hanya untuk Administrator. Setiap fungsi baca memeriksa sendiri identitas dan hak menu. Saringan dan penomoran halaman Daftar Pengajuan Berkas tetap di peramban (`src/lib/data/kueri.ts`).
+- **Perubahan masih di memori sampai Tahap 4.** `PenyediaDataAruna` (layout) menyimpan perubahan dari `jalankanAksi` di atas data halaman dari server (`DataHalamanAruna`), sehingga perubahan bertahan saat berpindah halaman dan hilang saat dimuat ulang. Matriks hak akses lengkap hanya dikirim ke Administrator (dan di mode pengembangan, untuk pratinjau).
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
 - **Warna status per tahap**, bukan per status: Tim Administrasi `--status-diterima`, PPK `--status-diperiksa`, PPSPM `--status-ppspm`, Bendahara `--status-bayar`; Diserahkan ulang, Dikembalikan, dan Selesai punya token sendiri. Pemetaan kode ke token ada di `src/components/alur/lencana-status.tsx` (`warnaStatus`). `--status-lengkap` dipakai kartu persentase dan checklist.
 - **Blok "Lama proses per tahap"** (`lamaProsesPerTahap` di `src/lib/alur/tahap.ts`, komponen `dashboard/lama-proses-tahap.tsx`) sengaja terpisah karena masih dievaluasi Kasubbag Umum dan Kepala BPS.
-- **Daftar hari libur** di `src/lib/hari-kerja.ts` bersifat sementara dan baru berisi libur bertanggal tetap. Nanti diganti tabel hari libur di database.
+- **Hari libur dan batas waktu** dibaca dari tabel `hari_libur` dan `batas_waktu` (`ambilKalender`), lalu diteruskan sebagai `Kalender` ke fungsi di `src/lib/alur/` (keputusan desain nomor 7). `HARI_LIBUR_SEMENTARA` di `src/lib/hari-kerja.ts` dan `KALENDER_BAWAAN` hanya nilai bawaan untuk test. `scripts/pengingat.ts` masih memakai daftar sementara sampai Tahap 6.
 
 ## Belum dikerjakan
 
-Backend (lihat `docs/backend/issue.md`; Tahap 1 skema dan seed serta Tahap 2 identitas dan hak akses sudah selesai): data berkas dari database, akun dari Panel Admin, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend (lihat `docs/backend/issue.md`; Tahap 1 skema dan seed, Tahap 2 identitas dan hak akses, dan Tahap 3 membaca data sudah selesai): server action untuk semua aksi berkas, akun dari Panel Admin, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

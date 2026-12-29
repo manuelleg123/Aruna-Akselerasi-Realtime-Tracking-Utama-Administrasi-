@@ -19,7 +19,7 @@ import { PenomoranHalaman } from "./penomoran-halaman";
 import { TabelRegister, useTabelBerkas } from "./tabel-register";
 
 export function TampilanRegister({ sekarang }: { sekarang: string }) {
-  const { data } = useDataAruna();
+  const { data, kalender } = useDataAruna();
   // "/register?perhatian=1" dari tautan "Lihat lebih" di dashboard.
   const params = useSearchParams();
   const [perhatian, setPerhatian] = useState(params.get("perhatian") === "1");
@@ -30,8 +30,14 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
 
   // Stabil antar-render: data baru di setiap render membuat tabel terus kembali ke halaman 1.
   const daftar = useMemo(
-    () => ambilDaftarBerkas(data, { cari, status, kegiatan, hanyaTerlambat, perhatian }, sekarang),
-    [data, cari, status, kegiatan, hanyaTerlambat, perhatian, sekarang],
+    () =>
+      ambilDaftarBerkas(
+        data,
+        { cari, status, kegiatan, hanyaTerlambat, perhatian },
+        sekarang,
+        kalender,
+      ),
+    [data, cari, status, kegiatan, hanyaTerlambat, perhatian, sekarang, kalender],
   );
   // Satu tabel untuk tabel desktop dan kartu ponsel, jadi halamannya selalu sama.
   const table = useTabelBerkas(daftar);

@@ -10,7 +10,6 @@ import {
   pesanKeputusan,
   putuskan,
   type Identitas,
-  type IdentitasKlien,
 } from "@/lib/data/identitas";
 import { prisma } from "@/lib/prisma";
 
@@ -51,15 +50,6 @@ export const ambilHakAkses = cache(async (): Promise<HakAkses> => {
   return keHakAkses(await prisma.hakAksesMenu.findMany());
 });
 
-/**
- * Untuk layout aplikasi (sidebar dan pratinjau). `null` bila akun belum boleh
- * memakai aplikasi; halamannya sendiri yang mengarahkan.
- */
-export async function ambilIdentitasKlien(): Promise<IdentitasKlien | null> {
-  const identitas = await ambilIdentitas();
-  if (identitas.status !== "aktif" || identitas.wajibGantiSandi) return null;
-  return { pengguna: identitas.pengguna, hakAkses: await ambilHakAkses() };
-}
 
 function denganTujuan(path: string, asal: string) {
   return `${path}?callbackURL=${encodeURIComponent(asal)}`;

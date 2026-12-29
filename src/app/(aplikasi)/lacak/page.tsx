@@ -1,10 +1,21 @@
+import { DataHalamanAruna } from "@/components/aplikasi/penyedia-data";
 import { HalamanAplikasi } from "@/components/aplikasi/halaman-aplikasi";
+import { ambilDataLacak } from "@/lib/data/basis-data";
 import { TampilanLacak } from "./tampilan-lacak";
 
 export default function HalamanLacak() {
   return (
     <HalamanAplikasi asal="/lacak" menu="lacak">
-      {() => <TampilanLacak />}
+      {() => <IsiLacak />}
     </HalamanAplikasi>
+  );
+}
+
+/** Berkas dibatasi di server menurut akun login (pelaksana: miliknya, PJ: timnya). */
+async function IsiLacak() {
+  return (
+    <DataHalamanAruna data={await ambilDataLacak()}>
+      <TampilanLacak />
+    </DataHalamanAruna>
   );
 }

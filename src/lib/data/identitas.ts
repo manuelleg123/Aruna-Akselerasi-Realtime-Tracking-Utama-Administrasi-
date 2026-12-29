@@ -5,6 +5,7 @@
  * `src/lib/auth.ts`, dan diuji tanpa database.
  */
 import { LABEL_MENU, LABEL_ROLE, bolehBuka } from "@/lib/alur/akses";
+import type { Kalender } from "@/lib/alur/kalender";
 import {
   MENU_DIATUR,
   ROLE,
@@ -41,8 +42,29 @@ export type Identitas =
       wajibGantiSandi: boolean;
     };
 
-/** Data identitas yang aman dikirim ke peramban: hanya milik pengguna sendiri. */
-export type IdentitasKlien = { pengguna: Pengguna; hakAkses: HakAkses };
+/**
+ * Data sesi yang dikirim ke peramban untuk semua halaman aplikasi: pengguna
+ * sendiri, hak akses (matriks lengkap hanya untuk Administrator), kalender
+ * kerja, dan daftar pratinjau role (hanya di mode pengembangan).
+ */
+export type IdentitasKlien = {
+  pengguna: Pengguna;
+  hakAkses: HakAkses;
+  kalender: Kalender;
+  /** Pengguna yang bisa dipratinjau. Kosong di build produksi. */
+  pratinjau: Pengguna[];
+};
+
+/**
+ * Hak akses yang dikirim ke peramban. Administrator (yang mengatur matriks di
+ * Panel Admin) mendapat matriks lengkap; pengguna lain hanya baris role-nya.
+ */
+export function hakAksesUntukKlien(pengguna: Pengguna, hakAkses: HakAkses, lengkap = false): HakAkses {
+  if (pengguna.admin || lengkap) return hakAkses;
+  return Object.fromEntries(
+    ROLE.map((r) => [r, r === pengguna.role ? hakAkses[r] : []]),
+  ) as HakAkses;
+}
 
 export type AlasanTolak = "tanpa-pegawai" | "nonaktif";
 
@@ -157,4 +179,18 @@ export function pesanKeputusan(k: Exclude<Keputusan, { jenis: "boleh" }>, role?:
         ? `Menu ${LABEL_MENU[k.menu]} tidak dibuka untuk role ${LABEL_ROLE[role]}.`
         : `Anda tidak punya akses ke menu ${LABEL_MENU[k.menu]}.`;
   }
+}
+
+/**
+ * Berkas yang boleh dikirim ke halaman Lacak SPJ (dibatasi di server):
+ * - `diri`: pelaksana bukan Administrator, hanya berkas miliknya.
+ * - `tim`: PJ bukan Administrator, berkas timnya dan anggota timnya.
+ * - `semua`: role lain dan Administrator.
+ * Sejalan dengan `tampilanLacak` di src/lib/alur/lacak.ts.
+ */
+export function lingkupLacak(pengguna: Pick<Pengguna, "role" | "admin">): "diri" | "tim" | "semua" {
+  if (pengguna.admin) return "semua";
+  if (pengguna.role === "pelaksana") return "diri";
+  if (pengguna.role === "pj") return "tim";
+  return "semua";
 }

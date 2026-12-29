@@ -4,13 +4,16 @@ import {
   ringkasDashboard,
   type InfoBerkas,
 } from "@/lib/alur/ringkasan";
+import { KALENDER_BAWAAN, type Kalender } from "@/lib/alur/kalender";
 import { lamaProsesPerTahap } from "@/lib/alur/tahap";
 import type { Berkas, DataAruna, HakAkses, KodeStatus, Pengguna } from "@/lib/alur/tipe";
 
 /*
- * Lapisan baca data. Semua halaman membaca lewat fungsi-fungsi ini.
- * Di tahap tampilan, sumbernya data dummy di memori (`DataAruna`).
- * Saat backend siap, isi fungsi ini diganti ke Prisma dengan bentuk hasil yang sama.
+ * Hitungan baca atas data yang SUDAH dimuat: saringan Daftar Pengajuan Berkas
+ * (berjalan di peramban), detail, dan ringkasan dashboard (berjalan di server).
+ * Fungsi murni tanpa database. Data dari database dibaca di
+ * src/lib/data/basis-data.ts, yang juga membatasi berkas yang boleh dilihat.
+ * Hari libur dan batas waktu masuk lewat `kalender` (dari tabel).
  */
 
 export type BerkasDenganInfo = { berkas: Berkas; info: InfoBerkas };
@@ -29,13 +32,14 @@ export function ambilDaftarBerkas(
   data: DataAruna,
   filter: FilterRegister = {},
   sekarang: string | Date = new Date(),
+  kalender: Kalender = KALENDER_BAWAAN,
 ): BerkasDenganInfo[] {
   const cari = filter.cari?.trim().toLowerCase() ?? "";
   const tertahan = filter.perhatian
-    ? new Set(daftarPerhatian(data.berkas, sekarang).map((p) => p.berkas.id))
+    ? new Set(daftarPerhatian(data.berkas, sekarang, kalender).map((p) => p.berkas.id))
     : null;
   return data.berkas
-    .map((berkas) => ({ berkas, info: infoBerkas(berkas) }))
+    .map((berkas) => ({ berkas, info: infoBerkas(berkas, kalender) }))
     .filter(
       ({ berkas: b, info }) =>
         (!cari ||
@@ -48,18 +52,29 @@ export function ambilDaftarBerkas(
     .reverse();
 }
 
-export function ambilDetailBerkas(data: DataAruna, id: string): BerkasDenganInfo | null {
+export function ambilDetailBerkas(
+  data: Pick<DataAruna, "berkas">,
+  id: string,
+  kalender: Kalender = KALENDER_BAWAAN,
+): BerkasDenganInfo | null {
   const berkas = data.berkas.find((b) => b.id === id);
-  return berkas ? { berkas, info: infoBerkas(berkas) } : null;
+  return berkas ? { berkas, info: infoBerkas(berkas, kalender) } : null;
 }
 
-export function ambilDataDashboard(data: DataAruna, sekarang: string) {
-  return ringkasDashboard(data.berkas, sekarang);
+export function ambilDataDashboard(
+  data: Pick<DataAruna, "berkas">,
+  sekarang: string,
+  kalender: Kalender = KALENDER_BAWAAN,
+) {
+  return ringkasDashboard(data.berkas, sekarang, kalender);
 }
 
 /** Blok "Lama proses per tahap" (terpisah dari ringkasan agar mudah diubah atau dilepas). */
-export function ambilLamaProsesTahap(data: DataAruna) {
-  return lamaProsesPerTahap(data.berkas);
+export function ambilLamaProsesTahap(
+  data: Pick<DataAruna, "berkas">,
+  kalender: Kalender = KALENDER_BAWAAN,
+) {
+  return lamaProsesPerTahap(data.berkas, kalender);
 }
 
 export function ambilPengguna(data: DataAruna): Pengguna[] {

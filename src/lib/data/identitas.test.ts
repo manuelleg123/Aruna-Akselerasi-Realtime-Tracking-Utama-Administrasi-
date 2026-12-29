@@ -3,9 +3,11 @@ import { HAK_AKSES_BAWAAN, menuDiizinkan } from "@/lib/alur/akses";
 import { MENU_DIATUR, ROLE, type KunciMenu } from "@/lib/alur/tipe";
 import {
   alasanTolak,
+  hakAksesUntukKlien,
   keHakAkses,
   keIdentitas,
   kePengguna,
+  lingkupLacak,
   pesanKeputusan,
   putuskan,
   type BarisPegawai,
@@ -168,5 +170,30 @@ describe("pesanKeputusan", () => {
     expect(pesanKeputusan({ jenis: "menu-ditolak", menu: "admin" }, "pelaksana")).toBe(
       "Menu Panel Admin tidak dibuka untuk role Pelaksana perjalanan dinas.",
     );
+  });
+});
+
+describe("data identitas untuk peramban", () => {
+  const hak = keHakAkses(BARIS_HAK);
+
+  it("pengguna biasa hanya menerima baris role-nya, Administrator matriks lengkap", () => {
+    const pelaksana = kePengguna(pegawai());
+    const klien = hakAksesUntukKlien(pelaksana, hak);
+    expect(klien.pelaksana).toEqual(["lacak"]);
+    expect(klien.pengelola).toEqual([]);
+    expect(klien.kasubbag).toEqual([]);
+    expect(menuDiizinkan(pelaksana, klien)).toEqual(menuDiizinkan(pelaksana, hak));
+    expect(hakAksesUntukKlien(kePengguna(pegawai({ admin: true })), hak)).toEqual(hak);
+    expect(hakAksesUntukKlien(pelaksana, hak, true)).toEqual(hak);
+  });
+
+  it("lingkup Lacak SPJ: pelaksana dirinya, PJ timnya, lainnya dan Administrator semua", () => {
+    expect(lingkupLacak({ role: "pelaksana" })).toBe("diri");
+    expect(lingkupLacak({ role: "pj" })).toBe("tim");
+    for (const role of ["pengelola", "kasubbag", "kepala"] as const) {
+      expect(lingkupLacak({ role })).toBe("semua");
+    }
+    expect(lingkupLacak({ role: "pelaksana", admin: true })).toBe("semua");
+    expect(lingkupLacak({ role: "pj", admin: true })).toBe("semua");
   });
 });
