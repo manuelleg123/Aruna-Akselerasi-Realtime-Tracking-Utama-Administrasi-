@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/table";
 import { LABEL_ADMIN, LABEL_MENU, LABEL_ROLE, MENU_ADMIN, MENU_TERKUNCI } from "@/lib/alur/akses";
 import { MENU_DIATUR, ROLE } from "@/lib/alur/tipe";
+import { useAdmin } from "./konteks-admin";
 
-/** Menu yang boleh dibuka tiap role. Centang tersimpan langsung. */
+/** Menu yang boleh dibuka tiap role. Centang tersimpan langsung di server. */
 export function MatriksHakAkses() {
-  const { data, kirim } = useDataAruna();
+  const { data } = useDataAruna();
+  const { penggunaAktif, jalankan, sedang } = useAdmin();
 
   return (
     <Table>
@@ -35,7 +37,7 @@ export function MatriksHakAkses() {
             <TableCell>
               <span className="font-medium">{LABEL_ROLE[role]}</span>
               <div className="text-xs text-muted-foreground">
-                {data.pengguna.filter((u) => u.role === role).length} pengguna
+                {penggunaAktif.filter((u) => u.role === role).length} pengguna aktif
               </div>
             </TableCell>
             {MENU_DIATUR.map((menu) => {
@@ -46,9 +48,9 @@ export function MatriksHakAkses() {
                     className="mx-auto"
                     aria-label={`${LABEL_ROLE[role]}: ${LABEL_MENU[menu]}${terkunci ? " (selalu terbuka)" : ""}`}
                     checked={terkunci || data.hakAkses[role].includes(menu)}
-                    disabled={terkunci}
+                    disabled={terkunci || sedang !== null}
                     onCheckedChange={(v) =>
-                      kirim({ jenis: "ubahAkses", role, menu, boleh: v === true })
+                      void jalankan({ jenis: "ubahAkses", role, menu, boleh: v === true })
                     }
                   />
                 </TableCell>

@@ -4,9 +4,14 @@
  *
  * - Semua file diperiksa dulu. Bila ada yang salah (termasuk tidak ada
  *   Administrator), seed berhenti tanpa menulis apa pun.
- * - Aman dijalankan berulang. Isi tabel disamakan dengan CSV: baris yang ada
- *   diperbarui, bukan digandakan. Hak akses menu dan penunjukan pejabat
- *   mengikuti CSV persis. Pegawai yang tidak ada di CSV tidak disentuh.
+ * - Bawaannya hanya MENAMBAH data yang belum ada, jadi aman dijalankan ulang
+ *   tanpa mengubah data yang sudah disimpan dari Panel Admin: referensi, hari
+ *   libur, dan batas waktu yang belum ada ditambahkan; pegawai baru dibuat
+ *   beserta role, tim, penunjukan, dan Administrator dari CSV; pegawai yang
+ *   sudah ada tidak diubah; hak akses menu hanya diisi bila tabelnya kosong.
+ * - `npm run db:seed:timpa` (`prisma db seed -- --timpa`) menyamakan isi tabel dengan CSV: baris yang
+ *   ada ditimpa, hak akses menu dan penunjukan pejabat mengikuti CSV persis.
+ *   Pegawai yang tidak ada di CSV tetap tidak disentuh.
  * - Akun hanya dibuat bila belum ada. Kata sandi akun yang sudah ada tidak
  *   pernah diubah. Akun baru memakai SEED_KATA_SANDI_AWAL dari .env dan wajib
  *   mengganti kata sandi saat pertama masuk.
@@ -53,7 +58,67 @@ function kataSandiAwal(): string {
   return sandi;
 }
 
-async function simpanDataAwal(data: DataAwal) {
+/** Mode bawaan: hanya menambah data yang belum ada. */
+async function tambahDataAwal(data: DataAwal) {
+  const hitung = await prisma.$transaction(
+    async (tx) => {
+      const ref = {
+        tim: (await tx.tim.createMany({ data: data.tim, skipDuplicates: true })).count,
+        kegiatan: (await tx.kegiatan.createMany({ data: data.kegiatan, skipDuplicates: true })).count,
+        tujuan: (await tx.tujuan.createMany({ data: data.tujuan, skipDuplicates: true })).count,
+      };
+      const libur = await tx.hariLibur.createMany({
+        data: data.hariLibur.map((h) => ({ ...h, tanggal: keTanggalDb(h.tanggal) })),
+        skipDuplicates: true,
+      });
+      const batas = await tx.batasWaktu.createMany({ data: data.batasWaktu, skipDuplicates: true });
+      // Hak akses diatur di Panel Admin; seed hanya mengisi matriks awal.
+      const hak =
+        (await tx.hakAksesMenu.count()) === 0
+          ? (await tx.hakAksesMenu.createMany({ data: data.hakAkses })).count
+          : 0;
+
+      const timId = new Map((await tx.tim.findMany()).map((t) => [t.nama, t.id]));
+      const ada = new Set((await tx.pegawai.findMany({ select: { nama: true } })).map((p) => p.nama.toLowerCase()));
+      const baru = data.pegawai.filter((p) => !ada.has(p.nama.toLowerCase()));
+      for (const p of baru) {
+        await tx.pegawai.create({
+          data: {
+            nama: p.nama,
+            jabatan: p.jabatan,
+            role: p.role,
+            timId: p.tim ? timId.get(p.tim)! : null,
+            admin: p.admin,
+            aktif: p.aktif,
+          },
+        });
+      }
+      // Penunjukan hanya untuk pegawai yang baru dibuat, dan hanya bila
+      // jabatannya masih kosong; penunjukan dari Panel Admin tidak diganti.
+      let tunjuk = 0;
+      for (const p of baru.filter((x) => x.penunjukan)) {
+        const terisi = await tx.penunjukanPejabat.findUnique({ where: { jabatan: p.penunjukan! } });
+        if (terisi) continue;
+        const { id } = await tx.pegawai.findUniqueOrThrow({ where: { nama: p.nama }, select: { id: true } });
+        await tx.penunjukanPejabat.create({ data: { jabatan: p.penunjukan!, pegawaiId: id } });
+        tunjuk++;
+      }
+      return { ...ref, libur: libur.count, batas: batas.count, hak, pegawai: baru.length, tunjuk };
+    },
+    { timeout: 60_000 },
+  );
+
+  console.log(
+    `- Ditambahkan: ${hitung.tim} tim, ${hitung.kegiatan} kegiatan, ${hitung.tujuan} tujuan, ${hitung.libur} hari libur, ${hitung.batas} batas waktu, ${hitung.hak} hak akses menu.`,
+  );
+  console.log(
+    `- Pegawai: ${hitung.pegawai} baru, ${data.pegawai.length - hitung.pegawai} sudah ada (tidak diubah), ${hitung.tunjuk} penunjukan baru.`,
+  );
+  if (hitung.hak === 0) console.log("  Hak akses menu sudah terisi, tidak diubah (atur di Panel Admin).");
+}
+
+/** `--timpa`: isi tabel disamakan dengan CSV. */
+async function timpaDataAwal(data: DataAwal) {
   await prisma.$transaction(
     async (tx) => {
       for (const [nama, daftar] of [
@@ -247,14 +312,19 @@ async function simpanAkun(data: DataAwal) {
 }
 
 async function main() {
-  console.log("Menjalankan seed data awal...");
+  const timpa = process.argv.includes("--timpa");
+  console.log(
+    timpa
+      ? "Menjalankan seed data awal (--timpa: data lama disamakan dengan CSV)..."
+      : "Menjalankan seed data awal (hanya menambah data yang belum ada)...",
+  );
   const data = bacaDataAwal();
   // Bila ada akun yang perlu dibuat, pastikan kata sandi awal sudah diisi
   // sebelum apa pun ditulis.
   const username = data.pegawai.flatMap((p) => (p.username ? [p.username] : []));
   const sudahAda = await prisma.user.count({ where: { username: { in: username } } });
   if (sudahAda < username.length) kataSandiAwal();
-  await simpanDataAwal(data);
+  await (timpa ? timpaDataAwal(data) : tambahDataAwal(data));
   await simpanAkun(data);
   console.log("Seed selesai.");
 }

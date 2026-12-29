@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:seed:timpa": "prisma db seed -- --timpa",
     "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:hapus:demo": "tsx prisma/hapus-demo.ts",
     "pengingat": "tsx scripts/pengingat.ts"

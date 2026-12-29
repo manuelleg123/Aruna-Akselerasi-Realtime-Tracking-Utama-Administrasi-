@@ -179,11 +179,23 @@ export async function ambilDataLacak(): Promise<DataHalaman> {
   return { berkas, pegawai };
 }
 
-/** Panel Admin: pengguna (pegawai aktif berakun) dan pegawai tanpa akun. Hanya Administrator. */
-export async function ambilDataAdmin(): Promise<DataHalaman> {
+/** Status akun untuk Daftar Pengguna di Panel Admin. */
+export type InfoAkun = {
+  /** Id pengguna (= id pegawai). */
+  id: string;
+  username: string;
+  aktif: boolean;
+  wajibGantiSandi: boolean;
+};
+
+/**
+ * Panel Admin, hanya untuk Administrator: semua pegawai berakun, termasuk yang
+ * nonaktif (agar bisa diaktifkan lagi), beserta status akunnya, dan pegawai
+ * aktif yang belum punya akun (calon nama saat menambah pengguna).
+ */
+export async function ambilDataAdmin(): Promise<{ data: DataHalaman; akun: InfoAkun[] }> {
   await wajibMenu("admin");
   const baris = await prisma.pegawai.findMany({
-    where: { aktif: true },
     select: {
       id: true,
       userId: true,
@@ -195,15 +207,23 @@ export async function ambilDataAdmin(): Promise<DataHalaman> {
       wajibGantiSandi: true,
       tim: { select: { nama: true } },
       penunjukan: { select: { jabatan: true } },
+      user: { select: { username: true } },
     },
     orderBy: { id: "asc" },
   });
-  const pengguna = baris.filter((p) => p.userId).map(kePengguna);
+  const berakun = baris.filter((p) => p.userId);
   const pegawai = baris
-    .filter((p) => !p.userId)
+    .filter((p) => !p.userId && p.aktif)
     .map((p) => ({ nama: p.nama, tim: timSah(p.tim?.nama) }));
-  const terakhir = Math.max(0, ...baris.map((p) => p.id));
-  return { pengguna, pegawai, urutPengguna: terakhir + 1 };
+  return {
+    data: { pengguna: berakun.map(kePengguna), pegawai },
+    akun: berakun.map((p) => ({
+      id: String(p.id),
+      username: p.user?.username ?? "",
+      aktif: p.aktif,
+      wajibGantiSandi: p.wajibGantiSandi,
+    })),
+  };
 }
 
 /**

@@ -1,10 +1,8 @@
 "use client";
 
-import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { createContext, use, useMemo, useState } from "react";
 import type { Kalender } from "@/lib/alur/kalender";
 import type { DataAruna, HakAkses, Pengguna } from "@/lib/alur/tipe";
-import { jalankanAksi, type Aksi, type HasilAksi } from "@/lib/data/aksi";
 import type { DataHalaman } from "@/lib/data/basis-data";
 import type { IdentitasKlien } from "@/lib/data/identitas";
 
@@ -27,29 +25,10 @@ type NilaiDataAruna = {
   /** Id pengguna yang dipratinjau, `null` = akun login. */
   idPratinjau: string | null;
   pilihPengguna: (id: string | null) => void;
-  /**
-   * Aksi Panel Admin, masih di memori peramban sampai Tahap 5. Aksi berkas
-   * memakai `useAksiBerkas` (server action).
-   */
-  kirim: (aksi: AksiAdmin) => HasilAksi;
 };
-
-/** Aksi yang masih di memori: Panel Admin (pengguna, penunjukan, hak akses). */
-export type AksiAdmin = Exclude<
-  Aksi,
-  { jenis: "serahTerima" | "berkas" | "isiPemeriksaan" | "isiKelengkapan" | "catatan" }
->;
-
-/**
- * Perubahan Panel Admin yang baru tersimpan di memori peramban (sampai
- * Tahap 5). Berkas tidak pernah disimpan di sini: berkas selalu dari server.
- */
-type Perubahan = { lain: Partial<Omit<DataAruna, "berkas">> };
 
 type NilaiKonteks = {
   identitas: Promise<IdentitasKlien | null>;
-  perubahan: Perubahan;
-  setPerubahan: (ubah: (lama: Perubahan) => Perubahan) => void;
   idPratinjau: string | null;
   setIdPratinjau: (id: string | null) => void;
 };
@@ -57,13 +36,11 @@ type NilaiKonteks = {
 const KonteksData = createContext<NilaiKonteks | null>(null);
 const KonteksHalaman = createContext<DataHalaman | null>(null);
 
-const TANPA_PERUBAHAN: Perubahan = { lain: {} };
-
 /**
  * Penyedia di layout aplikasi: identitas akun login (promise dari server,
- * dibaca di dalam <Suspense>), pilihan pratinjau, dan perubahan Panel Admin di
- * memori. Perubahan itu bertahan saat berpindah halaman dan hilang saat halaman
- * dimuat ulang.
+ * dibaca di dalam <Suspense>) dan pilihan pratinjau. Tidak ada data yang
+ * disimpan di memori peramban: semua perubahan lewat server action, lalu data
+ * halaman dimuat ulang dari server.
  */
 export function PenyediaDataAruna({
   identitas,
@@ -72,12 +49,8 @@ export function PenyediaDataAruna({
   identitas: Promise<IdentitasKlien | null>;
   children: React.ReactNode;
 }) {
-  const [perubahan, setPerubahan] = useState<Perubahan>(TANPA_PERUBAHAN);
   const [idPratinjau, setIdPratinjau] = useState<string | null>(null);
-  const nilai = useMemo(
-    () => ({ identitas, perubahan, setPerubahan, idPratinjau, setIdPratinjau }),
-    [identitas, perubahan, idPratinjau],
-  );
+  const nilai = useMemo(() => ({ identitas, idPratinjau, setIdPratinjau }), [identitas, idPratinjau]);
   return <KonteksData value={nilai}>{children}</KonteksData>;
 }
 
@@ -114,37 +87,24 @@ export function usePratinjau(): { idPratinjau: string | null; pilihPengguna: (id
 
 /** Pengguna dan hak akses yang dipakai tampilan, atau `null` tanpa identitas. */
 export function usePenggunaTampilan(): { pengguna: Pengguna; hakAksesMenu: HakAkses } | null {
-  const { idPratinjau, perubahan } = useKonteks();
+  const { idPratinjau } = useKonteks();
   const identitas = useIdentitas();
   if (!identitas) return null;
-  const hakAksesMenu = perubahan.lain.hakAkses ?? identitas.hakAkses;
   const dipratinjau =
     PRATINJAU_AKTIF && idPratinjau ? identitas.pratinjau.find((u) => u.id === idPratinjau) : null;
-  return { pengguna: dipratinjau ?? identitas.pengguna, hakAksesMenu };
+  return { pengguna: dipratinjau ?? identitas.pengguna, hakAksesMenu: identitas.hakAkses };
 }
 
-/** Perubahan baru: bagian `sesudah` yang berbeda dari `sebelum`, selain berkas. */
-function catatPerubahan(lama: Perubahan, sebelum: DataAruna, sesudah: DataAruna): Perubahan {
-  const lain = { ...lama.lain };
-  for (const kunci of Object.keys(sesudah) as (keyof DataAruna)[]) {
-    if (kunci !== "berkas" && sesudah[kunci] !== sebelum[kunci]) {
-      Object.assign(lain, { [kunci]: sesudah[kunci] });
-    }
-  }
-  return { lain };
-}
-
-/** Data dan aksi untuk isi halaman. Halaman sudah dijaga server, jadi identitas pasti ada. */
+/** Data untuk isi halaman. Halaman sudah dijaga server, jadi identitas pasti ada. */
 export function useDataAruna(): NilaiDataAruna {
-  const { perubahan, setPerubahan, idPratinjau, setIdPratinjau } = useKonteks();
+  const { idPratinjau, setIdPratinjau } = useKonteks();
   const identitas = useIdentitas();
   const halaman = use(KonteksHalaman);
   const tampilan = usePenggunaTampilan();
   if (!identitas || !tampilan) throw new Error("Identitas pengguna tidak tersedia.");
-  const { pengguna, hakAksesMenu } = tampilan;
 
-  const data = useMemo<DataAruna>(() => {
-    const dasar: DataAruna = {
+  const data = useMemo<DataAruna>(
+    () => ({
       berkas: [],
       pengguna: [],
       pegawai: [],
@@ -154,40 +114,16 @@ export function useDataAruna(): NilaiDataAruna {
       urutPengguna: 1,
       ...halaman,
       hakAkses: identitas.hakAkses,
-    };
-    // Berkas selalu dari server; hanya data Panel Admin yang bisa ditimpa memori.
-    return { ...dasar, ...perubahan.lain, berkas: dasar.berkas };
-  }, [halaman, identitas.hakAkses, perubahan]);
-
-  // Dua aksi beruntun sebelum render ulang memakai hasil aksi pertama.
-  const terakhir = useRef<{ dasar: DataAruna; hasil: DataAruna } | null>(null);
-
-  const kirim = useCallback(
-    (aksi: AksiAdmin) => {
-      const sebelum = terakhir.current?.dasar === data ? terakhir.current.hasil : data;
-      const hasil = jalankanAksi(sebelum, aksi, {
-        oleh: pengguna,
-        waktu: new Date().toISOString(),
-      });
-      if (hasil.ok) {
-        terakhir.current = { dasar: data, hasil: hasil.data };
-        setPerubahan((lama) => catatPerubahan(lama, sebelum, hasil.data));
-        if (hasil.pesan) toast.success(hasil.pesan);
-      } else {
-        toast.error(hasil.pesan);
-      }
-      return hasil;
-    },
-    [data, pengguna, setPerubahan],
+    }),
+    [halaman, identitas.hakAkses],
   );
 
   return {
     data,
-    pengguna,
-    hakAksesMenu,
+    pengguna: tampilan.pengguna,
+    hakAksesMenu: tampilan.hakAksesMenu,
     kalender: identitas.kalender,
     idPratinjau,
     pilihPengguna: setIdPratinjau,
-    kirim,
   };
 }

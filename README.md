@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini sedang **memindahkan data ke database** (issue backend di `docs/backend/issue.md`). Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah membaca dan menyimpan data berkas di MySQL/MariaDB; perubahan di Panel Admin masih tersimpan di memori peramban sampai Tahap 5. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
+Repositori ini sedang **memindahkan data ke database** (issue backend di `docs/backend/issue.md`). Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah membaca dan menyimpan datanya di MySQL/MariaDB, termasuk akun dan pengaturan dari Panel Admin. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -73,8 +73,9 @@ Buka http://localhost:3000.
 `npm run db:seed` membaca CSV di `prisma/seed-data/`: `tim.csv`, `kegiatan.csv`, `tujuan.csv`, `pegawai.csv`, `hari_libur.csv`, `batas_waktu.csv`, dan `hak_akses_menu.csv`. **Folder ini diabaikan Git** karena berisi nama dan username pegawai; filenya dibagikan di luar repository.
 
 - Semua file diperiksa dulu. Bila ada yang salah, misalnya tidak ada Administrator, lebih dari dua Administrator, penunjukan PPK/PPSPM/Bendahara rangkap atau bukan untuk Pengelola keuangan, atau tim yang tidak dikenal, seed berhenti dengan daftar kesalahan dan tidak menulis apa pun.
-- Aman dijalankan berulang. Isi tabel disamakan dengan CSV tanpa menggandakan baris. Hak akses menu dan penunjukan pejabat mengikuti CSV persis. Pegawai yang tidak ada di CSV tidak disentuh.
-- Akun dibuat untuk pegawai yang punya username dan belum punya akun. Username adalah bagian email BPS sebelum `@`; tanda hubung diizinkan. Kata sandinya `SEED_KATA_SANDI_AWAL`, dan pegawainya ditandai wajib ganti kata sandi. Kata sandi akun yang sudah ada tidak pernah diubah.
+- **Hanya menambah data yang belum ada**, jadi aman dijalankan ulang dan tidak mengubah apa pun yang disimpan dari Panel Admin. Referensi, hari libur, dan batas waktu yang belum ada ditambahkan. Pegawai baru dibuat beserta role, tim, penunjukan, dan Administrator dari CSV; pegawai yang sudah ada tidak diubah. Hak akses menu hanya diisi bila tabelnya masih kosong.
+- **`npm run db:seed:timpa`** menyamakan isi tabel dengan CSV: baris yang ada ditimpa, hak akses menu dan penunjukan pejabat mengikuti CSV persis. Perubahan dari Panel Admin untuk pegawai di CSV ikut tertimpa. Pegawai yang tidak ada di CSV tetap tidak disentuh.
+- Akun dibuat untuk pegawai yang punya username dan belum punya akun. Username adalah bagian email BPS sebelum `@`; tanda hubung diizinkan. Kata sandinya `SEED_KATA_SANDI_AWAL`, dan pegawainya ditandai wajib ganti kata sandi. Kata sandi akun yang sudah ada tidak pernah diubah. **Akun dari seed memakai kata sandi awal yang sama; sebelum dipakai sungguhan, Administrator mereset kata sandi tiap akun dari Panel Admin** agar setiap pegawai mendapat kata sandi acak yang berbeda.
 
 Berkas dummy untuk pengembangan:
 
@@ -126,7 +127,7 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 | `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist kelengkapan dan PPK, catatan PPSPM, catatan pengendalian, riwayat |
 | `/serah-terima/baru` | Menu Serah Terima | Form data berkas, hitung batas pemasukan dan kepatuhan. Setelah disimpan, detail berkas terbuka untuk memeriksa kelengkapan |
 | `/lacak` | Semua role | Kartu SPJ ringkas menurut role (pelaksana, PJ kegiatan, role lain, Administrator); rincian dan tahapan di modal |
-| `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna (tambah lewat modal), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
+| `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna termasuk yang nonaktif (tambah lewat modal dengan username; ubah tim dan role; reset kata sandi; nonaktifkan dan aktifkan lagi), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
 | `/ganti-sandi` | Login | Ganti kata sandi (juga dari menu profil). Pegawai yang masih memakai kata sandi awal diarahkan ke sini. Sesi lain diakhiri setelah berhasil |
 | `/akun-ditolak` | Login | Pesan untuk pegawai nonaktif atau akun tanpa data pegawai, dengan tombol keluar |
@@ -134,7 +135,7 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 
 Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
 
-Pendaftaran mandiri dan login lewat email dimatikan. Endpoint Better Auth `/update-user` (mengubah nama atau username sendiri) dan `/is-username-available` (menebak username terdaftar) juga dimatikan (`disabledPaths` di `src/lib/auth.ts`). Akun baru dibuat oleh admin. Untuk sekarang caranya lewat seed.
+Pendaftaran mandiri dan login lewat email dimatikan. Endpoint Better Auth `/update-user` (mengubah nama atau username sendiri) dan `/is-username-available` (menebak username terdaftar) juga dimatikan (`disabledPaths` di `src/lib/auth.ts`). Akun baru dibuat Administrator dari Panel Admin (atau lewat seed untuk data awal).
 
 ## Perintah
 
@@ -147,7 +148,8 @@ Pendaftaran mandiri dan login lewat email dimatikan. Endpoint Better Auth `/upda
 | `npm test` | Unit test (hari kerja, helper alur, perpindahan status, hitungan dashboard, penomoran halaman) |
 | `npm run db:migrate` | Buat dan terapkan migrasi (pengembangan) |
 | `npm run db:deploy` | Terapkan migrasi yang ada (produksi) |
-| `npm run db:seed` | Isi data awal, pegawai, dan akun dari `prisma/seed-data/` |
+| `npm run db:seed` | Tambah data awal, pegawai, dan akun dari `prisma/seed-data/` yang belum ada |
+| `npm run db:seed:timpa` | Samakan data awal dengan CSV (menimpa perubahan dari Panel Admin) |
 | `npm run db:seed:demo` | Isi 20 berkas dummy (pengembangan saja) |
 | `npm run db:hapus:demo` | Hapus berkas dummy dan setel ulang penomoran |
 | `npm run pengingat` | Jalankan script pengingat harian secara manual |
@@ -189,7 +191,8 @@ src/
   lib/data/          lapisan data: basis-data.ts (baca dari database, dibatasi menurut akun), pemeta.ts
                      (baris database ke Berkas dan Kalender), kueri.ts (hitungan murni atas data yang
                      sudah dimuat), aksi.ts (aturan perubahan, dipanggil server action), aksi-server.ts
-                     (server action berkas), beda-berkas.ts (perubahan yang disimpan), dummy.ts (data test),
+                     (server action berkas), aksi-admin-server.ts (server action Panel Admin), beda-berkas.ts
+                     dan beda-admin.ts (perubahan yang disimpan), aturan-akun.ts (reset dan nonaktif), dummy.ts (data test),
                      identitas.ts (pemetaan pegawai ke Pengguna, keputusan akses)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
@@ -200,7 +203,7 @@ src/
   app/(aplikasi)/uji/ halaman uji dependency
   app/ganti-sandi/   ganti kata sandi (di luar app shell)
   app/akun-ditolak/  pesan akun nonaktif (di luar app shell)
-  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data (identitas, data halaman, perubahan Panel Admin di memori), aksi-berkas.ts (pemanggil server action),
+  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data (identitas dan data halaman dari server), aksi-berkas.ts (pemanggil server action),
                      pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
   components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
@@ -226,7 +229,10 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **Berkas yang sudah diubah orang lain.** Tombol perpindahan status mengirim versi berkas yang sedang dilihat (jumlah entri riwayat). Bila versinya sudah berubah, aksi ditolak dengan pesan dan halaman memuat data terbaru, sehingga dua orang yang menekan tombol yang sama hanya menghasilkan satu entri riwayat.
 - **Nomor berkas baru** `SPJ-YY-NNN` (`src/lib/nomor-berkas.ts`) memakai tahun menurut WIT dan `penomoran_berkas`, yang dinaikkan secara atomik di transaksi serah terima, jadi serah terima bersamaan mendapat nomor berbeda.
 - **Catatan PPK** disimpan sesudah berhenti mengetik (0,8 detik) atau saat isian ditinggalkan. Aksi di halaman detail dijalankan berurutan, dan catatan yang belum tersimpan diantrekan lebih dulu, jadi catatan tidak hilang walaupun tombol pengembalian langsung ditekan.
-- **Panel Admin masih di memori sampai Tahap 5.** `PenyediaDataAruna` (layout) menyimpan perubahan Panel Admin dari `jalankanAksi` di atas data dari server; perubahan itu hilang saat halaman dimuat ulang. Berkas tidak pernah disimpan di memori. Matriks hak akses lengkap hanya dikirim ke Administrator (dan di mode pengembangan, untuk pratinjau).
+- **Panel Admin lewat server action** (`jalankanAksiAdmin` di `src/lib/data/aksi-admin-server.ts`): tambah pengguna, ubah role dan tim, penunjukan pejabat dan Administrator, matriks hak akses, reset kata sandi, serta nonaktifkan dan aktifkan lagi. Hak Administrator diperiksa di server, lalu di dalam satu transaksi semua baris pegawai dikunci (`SELECT ... FOR UPDATE`), data dimuat ulang, aturan dijalankan (`jalankanAksi` atau `tolakAksiAkun`), dan perubahannya disimpan (`bedaAdmin`). Dua admin yang menyimpan bersamaan diproses bergantian, jadi batas dua Administrator, satu Pimpinan, dan satu orang per jabatan tetap berlaku.
+- **Akun dari Panel Admin.** Username adalah bagian email sebelum `@bps.go.id`. Kata sandi awal dibuat acak di server untuk tiap akun (`src/lib/kata-sandi-awal.ts`), hanya hash-nya yang disimpan, dan teksnya ditampilkan sekali di dialog; pegawainya wajib menggantinya saat pertama masuk. Menambah pengguna dengan nama pegawai yang sudah ada tetapi belum punya akun menghubungkan akun ke pegawai itu. Reset kata sandi dan penonaktifan mengakhiri semua sesi pegawai itu. Admin tidak bisa menonaktifkan dirinya sendiri, dan pejabat serta Administrator harus dilepas penunjukannya dulu. Pengguna nonaktif tetap tampil dan bisa diaktifkan lagi.
+- **Tidak ada data di memori peramban.** Semua perubahan lewat server action; sesudahnya data halaman dimuat ulang dari server. Matriks hak akses lengkap hanya dikirim ke Administrator (dan di mode pengembangan, untuk pratinjau).
+- **Log server action dimatikan** (`logging.serverFunctions: false` di `next.config.ts`), karena mode pengembangan mencatat argumen server action, termasuk kata sandi saat ganti kata sandi.
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
 - **Warna status per tahap**, bukan per status: Tim Administrasi `--status-diterima`, PPK `--status-diperiksa`, PPSPM `--status-ppspm`, Bendahara `--status-bayar`; Diserahkan ulang, Dikembalikan, dan Selesai punya token sendiri. Pemetaan kode ke token ada di `src/components/alur/lencana-status.tsx` (`warnaStatus`). `--status-lengkap` dipakai kartu persentase dan checklist.
 - **Blok "Lama proses per tahap"** (`lamaProsesPerTahap` di `src/lib/alur/tahap.ts`, komponen `dashboard/lama-proses-tahap.tsx`) sengaja terpisah karena masih dievaluasi Kasubbag Umum dan Kepala BPS.
@@ -234,7 +240,7 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 
 ## Belum dikerjakan
 
-Backend (lihat `docs/backend/issue.md`; Tahap 1 sampai 4 sudah selesai: skema dan seed, identitas dan hak akses, membaca data, dan aksi berkas): Panel Admin dan akun, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend (lihat `docs/backend/issue.md`; Tahap 1 sampai 5 sudah selesai: skema dan seed, identitas dan hak akses, membaca data, aksi berkas, serta Panel Admin dan akun): menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 
