@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) membaca dan menyimpan datanya di MySQL/MariaDB, termasuk akun dan pengaturan dari Panel Admin (issue backend di `docs/backend/issue.md`, Tahap 1 sampai 6). Untuk memasang di server kantor, lihat [Pemasangan production](#pemasangan-production). Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
+Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Data Referensi, Panel Admin) membaca dan menyimpan datanya di MySQL/MariaDB, termasuk akun dan pengaturan dari Panel Admin (issue backend di `docs/backend/issue.md`, Tahap 1 sampai 6 dan sebagian Tahap 7). Untuk memasang di server kantor, lihat [Pemasangan production](#pemasangan-production). Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -98,7 +98,7 @@ npm ci
 - `BETTER_AUTH_URL`: alamat yang dibuka pegawai, misalnya `https://aruna.kantor.example`.
 - `SEED_KATA_SANDI_AWAL`: kata sandi sementara untuk akun dari seed. Kosongkan lagi setelah langkah 7.
 
-**5. Siapkan data awal.** Salin file CSV ke `prisma/seed-data/` (dibagikan di luar Git). Pastikan `kegiatan.csv` berisi daftar kegiatan sebenarnya, bukan empat kegiatan contoh, dan `pegawai.csv` menunjuk Administrator yang benar. Lalu:
+**5. Siapkan data awal.** Salin file CSV ke `prisma/seed-data/` (dibagikan di luar Git). Pastikan `kegiatan.csv` berisi daftar kegiatan sebenarnya, bukan empat kegiatan contoh (sesudahnya kegiatan dan distrik dikelola dari menu Data Referensi), dan `pegawai.csv` menunjuk Administrator yang benar. Lalu:
 
 ```bash
 npm run db:deploy   # menerapkan migrasi; tidak menghapus data
@@ -173,6 +173,7 @@ Jangan menjalankan `db:migrate`, `db:seed:timpa`, `db:seed:demo`, atau `prisma m
 - Seed menulis dalam satu transaksi dan memeriksa **hasil akhirnya** sebelum disimpan: bila gabungan CSV dan data dari Panel Admin membuat Administrator lebih dari dua, Pimpinan aktif lebih dari satu, atau tidak ada Administrator aktif, seluruh perubahan dibatalkan dan akun tidak dibuat. Ini berlaku untuk `db:seed` dan `db:seed:timpa`. Selama seed berjalan, baris pegawai dikunci seperti saat Panel Admin menyimpan.
 - **Hanya menambah data yang belum ada**, jadi aman dijalankan ulang dan tidak mengubah apa pun yang disimpan dari Panel Admin. Referensi, hari libur, dan batas waktu yang belum ada ditambahkan. Pegawai baru dibuat beserta role, tim, penunjukan, dan Administrator dari CSV; pegawai yang sudah ada tidak diubah. Hak akses menu hanya diisi bila tabelnya masih kosong.
 - **`npm run db:seed:timpa`** menyamakan isi tabel dengan CSV: baris yang ada ditimpa, hak akses menu dan penunjukan pejabat mengikuti CSV persis. Perubahan dari Panel Admin untuk pegawai di CSV ikut tertimpa. Pegawai yang tidak ada di CSV tetap tidak disentuh.
+- **`db:seed` bisa menambahkan kembali nama lama.** Seed mencocokkan kegiatan dan distrik tujuan menurut nama di `kegiatan.csv` dan `tujuan.csv`. Nama yang sudah diganti di Data Referensi tidak ada lagi di database, jadi `db:seed` berikutnya menambahkannya kembali sebagai data aktif baru, dan data yang dinonaktifkan tetap nonaktif. `db:seed:timpa` juga menyetel ulang status aktif sesuai CSV, sehingga data yang dinonaktifkan dari aplikasi bisa aktif lagi. Setelah mengelola data dari aplikasi, samakan kedua CSV itu dengan isi Data Referensi (atau hapus barisnya) sebelum menjalankan seed lagi.
 - Akun dibuat untuk pegawai yang punya username dan belum punya akun. Username adalah bagian email BPS sebelum `@`; tanda hubung diizinkan. Kata sandinya `SEED_KATA_SANDI_AWAL`, dan pegawainya ditandai wajib ganti kata sandi. Kata sandi akun yang sudah ada tidak pernah diubah. **Akun dari seed memakai kata sandi awal yang sama; sebelum dipakai sungguhan, Administrator mereset kata sandi tiap akun dari Panel Admin** agar setiap pegawai mendapat kata sandi acak yang berbeda.
 
 Berkas dummy untuk pengembangan:
@@ -219,15 +220,16 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 | Path | Akses | Isi |
 |---|---|---|
 | `/` | Publik | Beranda dengan tautan login dan ke aplikasi |
-| `/login` | Publik | Login dengan username dan kata sandi |
+| `/login` | Publik | Login dengan username dan kata sandi. Setelah masuk, pengguna dibawa ke `callbackURL` yang aman (/login dan /ganti-sandi diganti /dashboard). `?pesan=sandi-diganti` menampilkan pemberitahuan berhasil di atas form; nilai `pesan` lain diabaikan |
 | `/dashboard` | Menu Dashboard | 4 kartu KPI berwarna, jumlah berkas perlu ditindaklanjuti, 5 berkas paling lama tertahan ("Lihat lebih" ke daftar tersaring) sejajar dengan berkas per status (11 status), lama proses per tahap, kekurangan tersering, progres per kegiatan |
 | `/register` | Menu Daftar Pengajuan Berkas | Tabel berhalaman (10 sampai 50 per halaman, semua kolom bisa diurutkan) dengan cari, filter status dan kegiatan, "hanya yang melewati batas", dan "perlu perhatian". Kartu di ponsel memakai halaman yang sama |
 | `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist kelengkapan dan PPK, catatan PPSPM, catatan pengendalian, riwayat |
 | `/serah-terima/baru` | Menu Serah Terima | Form data berkas, hitung batas pemasukan dan kepatuhan. Setelah disimpan, detail berkas terbuka untuk memeriksa kelengkapan |
 | `/lacak` | Semua role | Kartu SPJ ringkas menurut role (pelaksana, PJ kegiatan, role lain, Administrator); rincian dan tahapan di modal |
+| `/referensi` | Kasubbag Umum dan Administrator (Data Referensi) | Dua tab, Kegiatan dan Distrik Tujuan: daftar dengan pencarian, status aktif, dan jumlah berkas; tambah, ganti nama (dengan konfirmasi jumlah berkas yang ikut berubah), nonaktifkan, dan aktifkan kembali. Tidak ada hapus |
 | `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna termasuk yang nonaktif (tambah lewat modal dengan username; ubah tim dan role; reset kata sandi; nonaktifkan dan aktifkan lagi), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
-| `/ganti-sandi` | Login | Ganti kata sandi (juga dari menu profil). Pegawai yang masih memakai kata sandi awal diarahkan ke sini. Sesi lain diakhiri setelah berhasil |
+| `/ganti-sandi` | Login | Ganti kata sandi (juga dari menu profil). Pegawai yang masih memakai kata sandi awal diarahkan ke sini. Setelah berhasil, semua sesi diakhiri dan pengguna dibawa ke `/login` untuk masuk dengan kata sandi baru, lalu kembali ke halaman yang semula dibuka. Bila gagal, tetap di form dengan pesan kesalahannya |
 | `/akun-ditolak` | Login | Pesan untuk pegawai nonaktif atau akun tanpa data pegawai, dengan tombol keluar |
 
 Semua halaman di atas, kecuali `/` dan `/login`, wajib login. Dashboard, Daftar Pengajuan Berkas, dan Lacak SPJ menyegarkan datanya sendiri tiap 60 detik selama tab terlihat. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
@@ -313,7 +315,9 @@ src/
   lib/sesi.ts        identitas akun login dan penjaga halaman/server action di server
   lib/username.ts    aturan username (tanda hubung diizinkan)
   lib/nomor-berkas.ts format dan urai nomor SPJ-YY-NNN
-  lib/tujuan-aman.ts tujuan callbackURL yang aman (bukan open redirect)
+  lib/tujuan-aman.ts tujuan callbackURL yang aman (bukan open redirect) dan tujuan setelah masuk;
+                     pesan-login.ts teks pemberitahuan di /login; keluar.ts logout (galat dilempar atau { error }),
+                     lalu muat ulang penuh
   lib/hari-kerja.ts  tambah dan selisih hari kerja (daftar libur sementara hanya bawaan untuk test);
                      hari-kerja-wit.ts menentukan hari kerja dari tanggal WIT (dipakai pengingat)
   lib/penyegaran.ts  penyegaran berkala tiap 60 detik selama tab terlihat
@@ -322,7 +326,8 @@ src/
   lib/data/          lapisan data: basis-data.ts (baca dari database, dibatasi menurut akun), pemeta.ts
                      (baris database ke Berkas dan Kalender), kueri.ts (hitungan murni atas data yang
                      sudah dimuat), aksi.ts (aturan perubahan, dipanggil server action), aksi-server.ts
-                     (server action berkas), aksi-admin-server.ts (server action Panel Admin), beda-berkas.ts
+                     (server action berkas), aksi-admin-server.ts (server action Panel Admin),
+                     aksi-referensi-server.ts dan aturan-referensi.ts (Data Referensi), beda-berkas.ts
                      dan beda-admin.ts (perubahan yang disimpan), aturan-akun.ts (reset dan nonaktif), dummy.ts (hanya untuk test,
                      dilarang diimpor kode aplikasi oleh ESLint),
                      identitas.ts (pemetaan pegawai ke Pengguna, keputusan akses)
@@ -355,6 +360,7 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **Logo.** Logo ARUNA di `public/brand/` (640 × 136, terang dan gelap) dan ikonnya (256px) dipotong dari aset Kasubbag Umum. Favicon mengikuti tema peramban, bukan tombol tema aplikasi: `metadata.icons` di `src/app/layout.tsx` mendaftarkan `favicon-terang.png` dan `favicon-gelap.png` dengan `media`. `public/favicon.ico` cadangan untuk peramban lama.
 - **PPK, PPSPM, dan Bendahara adalah penunjukan** (`Pengguna.ppk`, `.ppspm`, `.bendahara`), masing-masing satu orang dari role Pengelola keuangan, dan harus tiga orang berbeda (`JABATAN` di `src/lib/alur/akses.ts`). Mengubah role orangnya dari Pengelola keuangan mencabut penunjukannya. Ketiganya boleh merangkap Administrator.
 - **Administrator adalah penunjukan, bukan role.** Seperti PPK, PPSPM, dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
+- **Data Referensi** (`/referensi`, sebagian Tahap 7): kegiatan dan distrik tujuan, untuk Kasubbag Umum dan Administrator. Haknya tetap di kode seperti Panel Admin (`bolehKelolaReferensi` di `src/lib/alur/akses.ts`), tidak lewat matriks hak akses atau enum `Menu` di database. Aksinya lewat `jalankanAksiReferensi` (`src/lib/data/aksi-referensi-server.ts`), dengan pola yang sama seperti Panel Admin: hak diperiksa di server, tabel dikunci, data dimuat ulang, aturan dijalankan (`tolakAksiReferensi`), lalu disimpan dalam satu transaksi. Nama dirapikan dan tidak boleh kembar tanpa membedakan huruf besar kecil. Data tidak pernah dihapus, cukup dinonaktifkan. Serah terima baru dengan data nonaktif ditolak di server (`tolakPilihanSerahTerima`), dan barisnya dikunci baca selama serah terima.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
 - **Lapisan data.** Setiap halaman membaca dari database di server lewat `src/lib/data/basis-data.ts` dan hanya mengirim data yang boleh dilihat: Dashboard hanya hasil ringkasan yang dihitung di server; Daftar Pengajuan Berkas dan detail semua berkas; Lacak SPJ dibatasi menurut akun (pelaksana miliknya, PJ timnya, role lain dan Administrator semua); Serah Terima daftar pelaksana, kegiatan, dan tujuan yang aktif; Panel Admin pengguna dan matriks hak akses, hanya untuk Administrator. Setiap fungsi baca memeriksa sendiri identitas dan hak menu. Saringan dan penomoran halaman Daftar Pengajuan Berkas tetap di peramban (`src/lib/data/kueri.ts`).
 - **Aksi berkas lewat server action** (`jalankanAksiBerkas` di `src/lib/data/aksi-server.ts`): serah terima, 12 tombol perpindahan status, isi checklist, dan catatan pengendalian. Setiap aksi memeriksa sesi, pegawai aktif, wajib ganti kata sandi, dan hak menu, memvalidasi masukan dengan Zod (`src/lib/validasi/aksi-berkas.ts`), lalu di dalam satu transaksi: mengunci baris berkas (`SELECT ... FOR UPDATE`), memuat ulang berkasnya, menjalankan `jalankanAksi`, dan menyimpan status, checklist, serta entri riwayat baru (`bedaBerkas`). Pelaku dan waktu selalu dari sesi dan jam server; kolom `oleh` atau `waktu` dari peramban dibuang. Penolakan membatalkan seluruh transaksi.
@@ -365,6 +371,10 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **Akun dari Panel Admin.** Username adalah bagian email sebelum `@bps.go.id`. Kata sandi awal dibuat acak di server untuk tiap akun (`src/lib/kata-sandi-awal.ts`), hanya hash-nya yang disimpan, dan teksnya ditampilkan sekali di dialog; pegawainya wajib menggantinya saat pertama masuk. Menambah pengguna dengan nama pegawai yang sudah ada tetapi belum punya akun menghubungkan akun ke pegawai itu. Reset kata sandi dan penonaktifan mengakhiri semua sesi pegawai itu. Admin tidak bisa menonaktifkan dirinya sendiri, dan pejabat serta Administrator harus dilepas penunjukannya dulu. Pengguna nonaktif tetap tampil dan bisa diaktifkan lagi.
 - **Tidak ada data di memori peramban.** Semua perubahan lewat server action; sesudahnya data halaman dimuat ulang dari server. Matriks hak akses lengkap hanya dikirim ke Administrator.
 - **Penyegaran berkala** (keputusan desain nomor 13): Dashboard, Daftar Pengajuan Berkas, dan Lacak SPJ memanggil `router.refresh()` tiap 60 detik, hanya saat tab terlihat (`src/lib/penyegaran.ts`, `PenyegaranBerkala`). Sebelum menyegarkan, peramban memeriksa `/api/sehat` (jawaban kosong 204, tanpa cache, batas 5 detik). Bila server tidak terjangkau, putaran itu dilewati dan dicoba lagi di putaran berikutnya, jadi halaman yang sedang tampil tidak berganti galat saat jaringan putus. Saat tab kembali terlihat setelah lebih dari 60 detik, data langsung disegarkan. `router.refresh()` hanya mengganti data dari server, jadi pencarian, saringan, halaman tabel, dan modal yang terbuka tetap. Tabel Daftar Pengajuan Berkas kembali ke halaman 1 hanya bila pencarian, saringan, atau urutan diubah (`autoResetPageIndex: false`).
+- **Setelah ganti kata sandi.** Pengguna dikeluarkan dari peramban (`authClient.signOut()`), lalu dibawa ke `/login?pesan=sandi-diganti&callbackURL=...` dengan muat ulang penuh (`window.location.replace`, `keluarSetelahGantiSandi` di `src/lib/keluar.ts`). Bila logout gagal, tetap ke `/login`, karena kata sandinya sudah berganti. Sesi baru yang dibuat `revokeOtherSessions` kemudian masih aktif di perangkat itu sampai kedaluwarsa atau sampai pengguna keluar. Tombol tetap nonaktif bertuliskan "Menyimpan..." sampai halaman berpindah. Sebelumnya `router.push(tujuan)` tidak memindahkan halaman, dengan dua penyebab yang terlihat saat direproduksi di Chrome:
+  1. Dengan Cache Components, peramban menyimpan halaman tujuan yang pernah dibuka (`<Activity>`) beserta pengalihan lamanya ke `/ganti-sandi?callbackURL=...`. Respons RSC halaman tujuan yang baru sudah bersih, tetapi navigasi di sisi klien memunculkan lagi tampilan lama itu dan pengalihannya, sehingga pengguna kembali ke form.
+  2. `revokeOtherSessions` membuat sesi baru, dan Next.js merender ulang halaman di respons server action. `cookies()` sudah memuat cookie baru, tetapi `headers()` masih membawa cookie sesi lama yang sudah dicabut (Next.js hanya menyinkronkan `cookies()`). Render ulang itu mengira sesi berakhir dan mengirim pengalihan ke `/login?callbackURL=/ganti-sandi`. Karena itu `ambilSesi` (`src/lib/sesi.ts`) membaca cookie dari `cookies()`, dan logout tidak dilakukan di server action dengan header permintaan.
+- **Tombol Keluar** (`tombol-keluar.tsx`, menu profil) juga pindah ke `/login` dengan muat ulang penuh (`keluarDanMuatUlang`), agar tampilan pengguna sebelumnya yang tersimpan di peramban tidak tersisa di komputer yang dipakai bersama. `authClient.signOut()` bisa gagal dengan dua cara: melempar galat (jaringan putus) atau mengembalikan `{ error }` tanpa melempar (server menjawab 4xx atau 5xx). Keduanya dianggap gagal (`cobaKeluar`). Bila gagal, halaman tidak berpindah karena pengguna masih masuk, tombolnya aktif kembali, dan tampil "Gagal keluar. Anda masih masuk di perangkat ini. Periksa koneksi lalu coba lagi." Di menu profil pesan itu berupa toast. Di `/ganti-sandi` dan `/akun-ditolak`, yang berada di luar layout aplikasi tanpa Toaster, pesannya tampil di bawah tombol.
 - **Log server action dimatikan** (`logging.serverFunctions: false` di `next.config.ts`), karena mode pengembangan mencatat argumen server action, termasuk kata sandi saat ganti kata sandi.
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
 - **Warna status per tahap**, bukan per status: Tim Administrasi `--status-diterima`, PPK `--status-diperiksa`, PPSPM `--status-ppspm`, Bendahara `--status-bayar`; Diserahkan ulang, Dikembalikan, dan Selesai punya token sendiri. Pemetaan kode ke token ada di `src/components/alur/lencana-status.tsx` (`warnaStatus`). `--status-lengkap` dipakai kartu persentase dan checklist.
@@ -373,7 +383,7 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 
 ## Belum dikerjakan
 
-Backend Tahap 1 sampai 6 (lihat `docs/backend/issue.md`) sudah selesai. Berikutnya: Tahap 7, halaman pengelolaan data referensi (kegiatan, tujuan, tim, hari libur, batas waktu; sampai ada, perubahannya lewat CSV dan `db:seed`). Sesudahnya: isi pengingat, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend Tahap 1 sampai 6 (lihat `docs/backend/issue.md`) sudah selesai. Tahap 7 baru sebagian: kegiatan dan distrik tujuan sudah dikelola dari Data Referensi; tim, hari libur, dan batas waktu masih lewat CSV dan `db:seed`. Sesudahnya: isi pengingat, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

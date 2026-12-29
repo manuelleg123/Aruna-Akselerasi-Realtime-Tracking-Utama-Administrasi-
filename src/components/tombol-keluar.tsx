@@ -1,30 +1,42 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
+import { keluarDanMuatUlang, PESAN_GAGAL_KELUAR } from "@/lib/keluar";
 
-/** Tombol keluar untuk halaman akun di luar app shell. */
+/**
+ * Tombol keluar untuk halaman akun di luar app shell (/ganti-sandi,
+ * /akun-ditolak). Pindah ke /login dengan muat ulang penuh, jadi tampilan
+ * pengguna sebelumnya tidak tersisa. Bila logout gagal, halaman tidak
+ * berpindah dan pesannya tampil di bawah tombol: halaman ini di luar layout
+ * aplikasi, jadi tidak ada Toaster.
+ */
 export function TombolKeluar({ variant = "outline" }: { variant?: "outline" | "default" }) {
-  const router = useRouter();
-  const [sedangKeluar, mulai] = useTransition();
+  // Tetap `true` sampai halaman berpindah; kembali `false` bila logout gagal.
+  const [sedangKeluar, setSedangKeluar] = useState(false);
+  const [gagal, setGagal] = useState(false);
+
+  const keluar = async () => {
+    setSedangKeluar(true);
+    setGagal(false);
+    if (!(await keluarDanMuatUlang())) {
+      setGagal(true);
+      setSedangKeluar(false);
+    }
+  };
+
   return (
-    <Button
-      type="button"
-      variant={variant}
-      disabled={sedangKeluar}
-      onClick={() =>
-        mulai(async () => {
-          await authClient.signOut();
-          router.push("/login");
-          router.refresh();
-        })
-      }
-    >
-      <LogOut />
-      {sedangKeluar ? "Keluar..." : "Keluar"}
-    </Button>
+    <div className="flex flex-col gap-2">
+      <Button type="button" variant={variant} disabled={sedangKeluar} onClick={keluar}>
+        <LogOut />
+        {sedangKeluar ? "Keluar..." : "Keluar"}
+      </Button>
+      {gagal && (
+        <p role="alert" className="text-sm text-destructive">
+          {PESAN_GAGAL_KELUAR}
+        </p>
+      )}
+    </div>
   );
 }

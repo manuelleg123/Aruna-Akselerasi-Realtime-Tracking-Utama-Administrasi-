@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keluarSetelahGantiSandi } from "@/lib/keluar";
+import { alamatLoginSetelahGantiSandi } from "@/lib/tujuan-aman";
 import { skemaGantiKataSandi, type InputGantiKataSandi } from "@/lib/validasi/kata-sandi";
 import { gantiKataSandi } from "./actions";
 
@@ -16,9 +17,22 @@ const ISIAN: { nama: keyof InputGantiKataSandi; label: string; autoComplete: str
   { nama: "ulangiSandi", label: "Ulangi kata sandi baru", autoComplete: "new-password" },
 ];
 
+/**
+ * Form ganti kata sandi. Setelah berhasil, pengguna dikeluarkan dari peramban
+ * lalu dibawa ke /login dengan muat ulang penuh dan pemberitahuan berhasil;
+ * `tujuan` (halaman yang semula dibuka) ikut dibawa sebagai callbackURL.
+ *
+ * Bukan `router.push(tujuan)`: dengan Cache Components, peramban menyimpan
+ * halaman tujuan yang pernah dibuka bersama pengalihan lamanya ke
+ * /ganti-sandi, sehingga navigasi di sisi klien memicu pengalihan itu lagi dan
+ * pengguna kembali ke form ini (lihat README, "Setelah ganti kata sandi").
+ * Logout juga bukan di server action: `revokeOtherSessions` membuat sesi
+ * baru, sedangkan header permintaan action masih membawa sesi lama.
+ */
 export function FormGantiSandi({ tujuan }: { tujuan: string }) {
-  const router = useRouter();
   const [galat, setGalat] = useState<string | null>(null);
+  // Tetap `true` sampai halaman berpindah, agar tombol tidak bisa ditekan lagi.
+  const [berpindah, setBerpindah] = useState(false);
   const form = useForm<InputGantiKataSandi>({
     resolver: zodResolver(skemaGantiKataSandi),
     defaultValues: { sandiLama: "", sandiBaru: "", ulangiSandi: "" },
@@ -34,9 +48,11 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
       }
       return;
     }
-    router.push(tujuan);
-    router.refresh();
+    setBerpindah(true);
+    // Kata sandi sudah berganti: walaupun logout gagal, tetap ke /login.
+    await keluarSetelahGantiSandi(alamatLoginSetelahGantiSandi(tujuan));
   }
+  const menyimpan = form.formState.isSubmitting || berpindah;
 
   return (
     <form onSubmit={form.handleSubmit(kirim)} noValidate>
@@ -66,8 +82,8 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
             {galat}
           </p>
         )}
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Menyimpan..." : "Simpan kata sandi baru"}
+        <Button type="submit" disabled={menyimpan}>
+          {menyimpan ? "Menyimpan..." : "Simpan kata sandi baru"}
         </Button>
       </FieldGroup>
     </form>

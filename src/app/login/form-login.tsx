@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { tujuanAman } from "@/lib/tujuan-aman";
+import { tujuanSetelahMasuk } from "@/lib/tujuan-aman";
 
 const skemaLogin = z.object({
   username: z.string().trim().min(1, "Username wajib diisi."),
@@ -21,7 +21,8 @@ type InputLogin = z.infer<typeof skemaLogin>;
 
 export function FormLogin() {
   const router = useRouter();
-  const tujuan = tujuanAman(useSearchParams().get("callbackURL"));
+  // /login dan /ganti-sandi bukan tujuan setelah masuk: diganti /dashboard.
+  const tujuan = tujuanSetelahMasuk(useSearchParams().get("callbackURL"));
   const [galat, setGalat] = useState<string | null>(null);
 
   const form = useForm<InputLogin>({

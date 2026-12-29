@@ -1,5 +1,5 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { HakAkses, KunciMenu } from "@/lib/alur/tipe";
@@ -22,7 +22,17 @@ import { prisma } from "@/lib/prisma";
  * penunjukan selalu dibaca ulang dari tabel pegawai berdasarkan sesi.
  */
 export const ambilSesi = cache(async () => {
-  return auth.api.getSession({ headers: await headers() });
+  // Cookie dibaca dari cookies(), bukan header permintaan: setelah server
+  // action mengganti cookie sesi (ganti kata sandi dengan revokeOtherSessions
+  // membuat sesi baru), Next.js memperbarui cookies() untuk render ulang di
+  // respons action, tetapi header Cookie masih membawa sesi lama yang sudah
+  // dicabut. Tanpa ini, render ulang itu mengira sesi berakhir dan mengirim
+  // pengalihan ke /login. Untuk permintaan biasa isinya sama.
+  const h = new Headers(await headers());
+  const kue = (await cookies()).toString();
+  if (kue) h.set("cookie", kue);
+  else h.delete("cookie");
+  return auth.api.getSession({ headers: h });
 });
 
 /** Sesi login menjadi `Identitas` (pegawai, role, tim, penunjukan, admin). */
