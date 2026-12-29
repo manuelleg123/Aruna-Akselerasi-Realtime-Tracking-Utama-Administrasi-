@@ -46,10 +46,14 @@ cp .env.example .env
 npm run db:migrate      # pengembangan
 # atau: npm run db:deploy  (server produksi, hanya menerapkan migrasi yang ada)
 
-# 4. Isi data dummy dan akun uji
+# 4. Salin file data awal ke prisma/seed-data/ (dibagikan di luar Git),
+#    isi SEED_KATA_SANDI_AWAL di .env, lalu isi data awal dan akun pegawai
 npm run db:seed
 
-# 5. Jalankan aplikasi
+# 5. (Pengembangan saja) isi 20 berkas dummy
+npm run db:seed:demo
+
+# 6. Jalankan aplikasi
 npm run dev
 ```
 
@@ -62,19 +66,31 @@ Buka http://localhost:3000.
 | `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:PORT/NAMA_DATABASE`. Contoh XAMPP tanpa kata sandi: `mysql://root:@localhost:3306/aruna` |
 | `BETTER_AUTH_SECRET` | String acak minimal 32 karakter. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `BETTER_AUTH_URL` | URL dasar aplikasi, misalnya `http://localhost:3000`. Harus sama dengan alamat yang dibuka di browser, termasuk port. Kalau berbeda, Better Auth menolak permintaan seperti logout (403) |
+| `SEED_KATA_SANDI_AWAL` | Kata sandi awal (8-128 karakter) untuk akun yang dibuat `npm run db:seed`. Pegawai wajib menggantinya saat pertama masuk. Boleh dikosongkan bila semua akun sudah ada |
 
-## Akun uji
+## Data awal dan akun
 
-Dibuat oleh `npm run db:seed`. Hanya untuk pengembangan.
+`npm run db:seed` membaca CSV di `prisma/seed-data/`: `tim.csv`, `kegiatan.csv`, `tujuan.csv`, `pegawai.csv`, `hari_libur.csv`, `batas_waktu.csv`, dan `hak_akses_menu.csv`. **Folder ini diabaikan Git** karena berisi nama dan username pegawai; filenya dibagikan di luar repository.
 
-| Username | Kata sandi | Peran |
-|---|---|---|
-| `admin` | `admin12345` | admin |
-| `pengguna` | `pengguna12345` | user |
+- Semua file diperiksa dulu. Bila ada yang salah, misalnya tidak ada Administrator, lebih dari dua Administrator, penunjukan PPK/PPSPM/Bendahara rangkap atau bukan untuk Pengelola keuangan, atau tim yang tidak dikenal, seed berhenti dengan daftar kesalahan dan tidak menulis apa pun.
+- Aman dijalankan berulang. Isi tabel disamakan dengan CSV tanpa menggandakan baris. Hak akses menu dan penunjukan pejabat mengikuti CSV persis. Pegawai yang tidak ada di CSV tidak disentuh.
+- Akun dibuat untuk pegawai yang punya username dan belum punya akun. Username adalah bagian email BPS sebelum `@`; tanda hubung diizinkan. Kata sandinya `SEED_KATA_SANDI_AWAL`, dan pegawainya ditandai wajib ganti kata sandi. Kata sandi akun yang sudah ada tidak pernah diubah.
 
-Seed bisa dijalankan berulang. Data dummy diganti baru, sedangkan akun yang sudah ada dilewati.
+Berkas dummy untuk pengembangan:
 
-Akun Better Auth hanya untuk masuk. **Role untuk tampilan diambil dari pratinjau role**: pilihan pengguna dummy di bilah atas (Harry sebagai PPSPM, Wahyu sebagai PPK, Ikhsan sebagai Bendahara, Dewi sebagai Kasubbag Umum, Cynthia, Cahyani, Adi, Ailsa). Ailsa (Pelaksana, Tim Sosial) ditunjuk sebagai Administrator awal dan menjadi pilihan bawaan. Pilihan ini hanya muncul di `npm run dev`; di build produksi bisa dinyalakan untuk review dengan `NEXT_PUBLIC_PRATINJAU_ROLE=true`, dan tanpa itu tampilan memakai Ailsa. Data dummy (55 berkas, setiap status punya contoh) dan pilihan pratinjau kembali ke awal setiap halaman dimuat ulang.
+| Perintah | Fungsi |
+|---|---|
+| `npm run db:seed:demo` | Memasukkan 20 berkas dari `berkas_demo.json` (checklist dan riwayat lengkap), menyetel `penomoran_berkas`, dan mengisi tabel `contoh` untuk `/uji`. Berkas yang nomornya sudah ada dilewati. Menolak jalan bila `NODE_ENV=production` |
+| `npm run db:hapus:demo` | Menghapus berkas yang nomor surat tugasnya diawali `DUMMY-`, lalu menyetel `penomoran_berkas` ke nomor terakhir yang tersisa |
+
+### Identitas dan hak akses
+
+- **Role, tim, penunjukan, dan Administrator diambil dari tabel `pegawai`** untuk akun yang login (`ambilIdentitas` di `src/lib/sesi.ts`), bukan dari peramban. Menu sidebar mengikuti akun itu dan matriks di tabel `hak_akses_menu`.
+- **Setiap halaman memeriksa di server** (`HalamanAplikasi` / `wajibHalaman`): sesi, pegawai aktif, kewajiban ganti kata sandi, lalu hak menu. Tanpa hak menu, isi halaman tidak dirender, juga saat URL diketik langsung; yang tampil kartu "Akses ditolak". **Setiap server action** memanggil `periksaAksi` dengan pemeriksaan yang sama.
+- **Pegawai dengan `wajib_ganti_sandi`** (semua akun dari seed) diarahkan ke `/ganti-sandi` dari halaman mana pun sampai kata sandinya diganti, dan server action-nya ditolak. Halaman itu dan tombol keluar tetap bisa dipakai.
+- **Pegawai nonaktif, atau akun yang tidak terhubung ke pegawai**, tidak bisa login (ditolak dengan pesan oleh hook sesi di `src/lib/auth.ts`). Bila sesinya masih ada, setiap halaman mengarahkan ke `/akun-ditolak` dan server action ditolak.
+
+**Pratinjau role** (pilihan di bilah atas) hanya ada di `npm run dev` sampai Tahap 6. Bawaannya akun yang login; pilihan lain adalah pengguna dummy (Harry sebagai PPSPM, Wahyu sebagai PPK, Ikhsan sebagai Bendahara, Dewi sebagai Kasubbag Umum, Cynthia, Cahyani, Adi, Ailsa). Pratinjau hanya mengubah tampilan di peramban: server tetap memeriksa hak menu menurut akun yang login, jadi untuk mencoba menu role lain, login dengan akun role itu. Data dummy (55 berkas) masih disimpan di peramban sampai Tahap 3 dan kembali ke awal setiap halaman dimuat ulang.
 
 ## Alur berkas
 
@@ -111,9 +127,11 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 | `/lacak` | Semua role | Kartu SPJ ringkas menurut role (pelaksana, PJ kegiatan, role lain, Administrator); rincian dan tahapan di modal |
 | `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna (tambah lewat modal), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
+| `/ganti-sandi` | Login | Ganti kata sandi (juga dari menu profil). Pegawai yang masih memakai kata sandi awal diarahkan ke sini. Sesi lain diakhiri setelah berhasil |
+| `/akun-ditolak` | Login | Pesan untuk pegawai nonaktif atau akun tanpa data pegawai, dengan tombol keluar |
 | `/uji` | Administrator | Bukti setiap dependency. Tidak ada di sidebar, hanya lewat URL. Dihapus di issue backend |
 
-Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak".
+Semua halaman di atas wajib login. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
 
 Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin. Untuk sekarang caranya lewat seed.
 
@@ -128,7 +146,9 @@ Pendaftaran mandiri dan login lewat email dimatikan. Akun baru dibuat oleh admin
 | `npm test` | Unit test (hari kerja, helper alur, perpindahan status, hitungan dashboard, penomoran halaman) |
 | `npm run db:migrate` | Buat dan terapkan migrasi (pengembangan) |
 | `npm run db:deploy` | Terapkan migrasi yang ada (produksi) |
-| `npm run db:seed` | Isi data dummy dan akun uji |
+| `npm run db:seed` | Isi data awal, pegawai, dan akun dari `prisma/seed-data/` |
+| `npm run db:seed:demo` | Isi 20 berkas dummy (pengembangan saja) |
+| `npm run db:hapus:demo` | Hapus berkas dummy dan setel ulang penomoran |
 | `npm run pengingat` | Jalankan script pengingat harian secara manual |
 
 ## Pengingat terjadwal
@@ -147,19 +167,26 @@ Di Windows pakai Task Scheduler dengan perintah `npm run pengingat` dan folder k
 
 ```
 prisma/
-  schema.prisma      tabel dummy Contoh + tabel bawaan Better Auth
+  schema.prisma      tabel ARUNA (ERD di docs/backend/issue.md), tabel Better Auth, tabel dummy Contoh
   migrations/        riwayat migrasi
-  seed.ts            data dummy dan akun uji
+  seed.ts            data awal dan akun pegawai dari seed-data/ (db:seed)
+  seed-demo.ts       berkas dummy (db:seed:demo); hapus-demo.ts menghapusnya (db:hapus:demo)
+  seed/              pengurai CSV, pemeriksaan data awal, pemetaan berkas demo, beserta test
+  seed-data/         CSV data awal dan berkas_demo.json, diabaikan Git
 scripts/pengingat.ts kerangka pengingat harian
 src/
   proxy.ts           pengecekan cepat cookie sesi untuk halaman terlindungi
   lib/auth.ts        konfigurasi Better Auth
-  lib/sesi.ts        pengecekan sesi dan peran di server
-  lib/peran.ts       daftar peran sementara (admin, user)
+  lib/sesi.ts        identitas akun login dan penjaga halaman/server action di server
+  lib/peran.ts       daftar peran sementara, tidak dipakai lagi (dihapus di Tahap 6)
+  lib/username.ts    aturan username (tanda hubung diizinkan)
+  lib/nomor-berkas.ts format dan urai nomor SPJ-YY-NNN
+  lib/tujuan-aman.ts tujuan callbackURL yang aman (bukan open redirect)
   lib/hari-kerja.ts  tambah dan selisih hari kerja, daftar libur sementara
   lib/alur/          tipe data (kontrak backend) dan helper alur murni: status, checklist,
                      waktu, batas dan lama per tahap (tahap.ts), aksi yang boleh, hak akses, KPI, lacak
-  lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah)
+  lib/data/          lapisan data: dummy.ts (data contoh), kueri.ts (baca), aksi.ts (ubah),
+                     identitas.ts (pemetaan pegawai ke Pengguna, keputusan akses)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
   lib/halaman.ts     penomoran halaman tabel
@@ -167,6 +194,8 @@ src/
   app/(aplikasi)/    halaman wajib login, di dalam app shell (sidebar, bilah atas, footer)
   app/apple-icon.png ikon layar utama iPhone/iPad (favicon ada di public/)
   app/(aplikasi)/uji/ halaman uji dependency
+  app/ganti-sandi/   ganti kata sandi (di luar app shell)
+  app/akun-ditolak/  pesan akun nonaktif (di luar app shell)
   components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data dummy,
                      pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
@@ -178,11 +207,12 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 
 ## Catatan teknis
 
-- **Pengecekan login dua lapis.** `src/proxy.ts` hanya melihat ada tidaknya cookie sesi agar redirect cepat. Validasi sesi dan peran yang sebenarnya dilakukan di server lewat `src/lib/sesi.ts`, di setiap halaman dan server action.
+- **Pengecekan login dua lapis.** `src/proxy.ts` hanya melihat ada tidaknya cookie sesi agar redirect cepat. Validasi sesi, status pegawai, kewajiban ganti kata sandi, dan hak menu yang sebenarnya dilakukan di server lewat `src/lib/sesi.ts` (`wajibHalaman` untuk halaman, `periksaAksi` untuk server action). Aturan keputusannya fungsi murni di `src/lib/data/identitas.ts`.
+- **Pengalihan di dalam stream.** Halaman memakai partial prerender, jadi shell dikirim dulu dengan status 200; pengalihan ke login, `/ganti-sandi`, atau `/akun-ditolak` dari dalam `<Suspense>` dikirim di stream (`NEXT_REDIRECT` dan meta refresh), bukan status 307. Isi halaman tidak ikut terkirim.
 - **Cache Components aktif.** Bagian halaman yang membaca sesi atau database dibungkus `<Suspense>`. Dokumentasi Next.js yang sesuai versi terpasang ada di `node_modules/next/dist/docs/`.
 - **Tabel Better Auth** dibuat dengan `npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma`. Setelah itu jalankan `npm run db:migrate`.
 - **Setelah mengubah `schema.prisma`**, jalankan `npm run db:migrate`, lalu `npx prisma generate` bila client belum ikut diperbarui. Prisma 7 tidak selalu membuat ulang client secara otomatis.
-- **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data sesi; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman tetap memanggil `wajibLogin` / `punyaPeran`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`. Menu sidebar dibagi dalam kelompok (`KELOMPOK_MENU`) dengan urutan tetap; garis pemisah hanya muncul di antara kelompok yang berisi.
+- **App shell.** Halaman wajib login diletakkan di `src/app/(aplikasi)/`. Layout-nya hanya menampilkan data identitas; layout tidak dirender ulang saat berpindah halaman, jadi tiap halaman dibungkus `HalamanAplikasi` (atau memanggil `wajibHalaman`). Identitas untuk sidebar dikirim ke klien sebagai promise dan dibaca di dalam `<Suspense>`. Path halaman baru juga perlu ditambahkan ke `matcher` di `src/proxy.ts` dan ke `src/config/navigasi.ts`. Menu sidebar dibagi dalam kelompok (`KELOMPOK_MENU`) dengan urutan tetap; garis pemisah hanya muncul di antara kelompok yang berisi.
 - **Logo.** Logo ARUNA di `public/brand/` (640 × 136, terang dan gelap) dan ikonnya (256px) dipotong dari aset Kasubbag Umum. Favicon mengikuti tema peramban, bukan tombol tema aplikasi: `metadata.icons` di `src/app/layout.tsx` mendaftarkan `favicon-terang.png` dan `favicon-gelap.png` dengan `media`. `public/favicon.ico` cadangan untuk peramban lama.
 - **PPK, PPSPM, dan Bendahara adalah penunjukan** (`Pengguna.ppk`, `.ppspm`, `.bendahara`), masing-masing satu orang dari role Pengelola keuangan, dan harus tiga orang berbeda (`JABATAN` di `src/lib/alur/akses.ts`). Mengubah role orangnya dari Pengelola keuangan mencabut penunjukannya. Ketiganya boleh merangkap Administrator.
 - **Administrator adalah penunjukan, bukan role.** Seperti PPK, PPSPM, dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
@@ -195,7 +225,7 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 
 ## Belum dikerjakan
 
-Backend: skema Prisma dan migrasi, peran dan akun Better Auth dari Panel Admin, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend (lihat `docs/backend/issue.md`; Tahap 1 skema dan seed serta Tahap 2 identitas dan hak akses sudah selesai): data berkas dari database, akun dari Panel Admin, server action untuk semua aksi, hari libur dan ambang di tabel, mengganti isi `src/lib/data/` ke database, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

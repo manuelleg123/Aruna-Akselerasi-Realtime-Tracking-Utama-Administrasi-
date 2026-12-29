@@ -7,16 +7,19 @@ import { menuUntuk } from "@/config/navigasi";
 import { menuDiizinkan } from "@/lib/alur/akses";
 import { useKerangka } from "./kerangka-aplikasi";
 import { PenandaAktif } from "./penanda-aktif";
-import { useDataAruna } from "./penyedia-data";
+import { usePenggunaTampilan } from "./penyedia-data";
 
 /**
- * Menu sidebar, dibentuk dari matriks hak akses untuk pengguna yang sedang
- * dipakai. Garis pemisah hanya di antara kelompok yang berisi.
+ * Menu sidebar, dibentuk dari hak akses akun yang login (atau pengguna dummy
+ * saat pratinjau di mode pengembangan). Garis pemisah hanya di antara
+ * kelompok yang berisi. Membaca identitas, jadi dirender di dalam <Suspense>.
  */
 export function DaftarMenu() {
   const { tutupSidebar } = useKerangka();
-  const { data, pengguna } = useDataAruna();
-  const kelompok = menuUntuk(menuDiizinkan(pengguna, data.hakAkses));
+  const tampilan = usePenggunaTampilan();
+  const kelompok = tampilan
+    ? menuUntuk(menuDiizinkan(tampilan.pengguna, tampilan.hakAksesMenu))
+    : [];
 
   return (
     <nav className="flex flex-col gap-y-1 p-2">
@@ -43,7 +46,8 @@ export function DaftarMenu() {
           })}
         </Fragment>
       ))}
-      {kelompok.length === 0 && (
+      {/* Tanpa identitas (sedang dialihkan), menu dibiarkan kosong. */}
+      {tampilan && kelompok.length === 0 && (
         <p className="px-2 py-1.5 text-sm text-muted-foreground">
           Belum ada akses. Hubungi admin.
         </p>

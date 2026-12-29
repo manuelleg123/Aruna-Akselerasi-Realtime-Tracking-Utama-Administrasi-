@@ -26,7 +26,8 @@ export function useKerangka() {
  * App shell untuk halaman yang wajib login: sidebar kiri (logo, menu, blok
  * VisActor), bilah atas (judul, pratinjau role, tema, profil), dan footer.
  * Profil (membaca sesi) dikirim dari layout server sebagai slot di dalam
- * <Suspense>. Menu dibentuk dari hak akses pengguna yang sedang dipakai.
+ * <Suspense>. Menu dibentuk dari hak akses akun yang login, yang dibaca di
+ * dalam <Suspense> agar shell tetap masuk static shell.
  *
  * Bilah atas (`sticky top-0`) dan footer (`sticky bottom-0`) tetap terlihat;
  * hanya isi halaman yang bergulir. Lapisannya z-20, di bawah latar gelap
@@ -66,7 +67,10 @@ export function KerangkaAplikasi({
             <LogoAruna onClick={tutupSidebar} />
           </div>
           <div className="flex-1 overflow-y-auto">
-            <DaftarMenu />
+            {/* Menu mengikuti identitas akun, yang dibaca saat request. */}
+            <Suspense fallback={null}>
+              <DaftarMenu />
+            </Suspense>
           </div>
           <PoweredByVisActor />
         </aside>
@@ -116,7 +120,9 @@ function BilahAtas({
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <PemilihPratinjau />
+          <Suspense fallback={null}>
+            <PemilihPratinjau />
+          </Suspense>
           <TombolTema />
           {profil}
         </div>

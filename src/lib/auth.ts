@@ -1,9 +1,11 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins/username";
-import { PERAN_BAWAAN } from "@/lib/peran";
+import { alasanTolak, PESAN_TOLAK } from "@/lib/data/identitas";
 import { prisma } from "@/lib/prisma";
+import { POLA_USERNAME } from "@/lib/username";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "mysql" }),
@@ -14,19 +16,32 @@ export const auth = betterAuth({
   },
   // Login hanya lewat username; endpoint login email dimatikan.
   disabledPaths: ["/sign-in/email"],
-  user: {
-    additionalFields: {
-      role: {
-        type: "string",
-        required: false,
-        defaultValue: PERAN_BAWAAN,
-        // Pengguna tidak boleh mengisi perannya sendiri.
-        input: false,
+  databaseHooks: {
+    session: {
+      create: {
+        // Akun yang tidak terhubung ke pegawai aktif tidak mendapat sesi baru
+        // (login, juga sesi baru setelah ganti kata sandi). Sesi lama tetap
+        // ditolak di server oleh src/lib/sesi.ts.
+        async before(session) {
+          const pegawai = await prisma.pegawai.findUnique({
+            where: { userId: session.userId },
+            select: { aktif: true },
+          });
+          const alasan = alasanTolak(pegawai);
+          if (alasan) {
+            throw APIError.from("FORBIDDEN", { message: PESAN_TOLAK[alasan], code: "AKUN_DITOLAK" });
+          }
+        },
       },
     },
   },
-  // nextCookies harus menjadi plugin terakhir.
-  plugins: [username(), nextCookies()],
+  // Role, tim, dan penunjukan disimpan di tabel pegawai, bukan di user.
+  plugins: [
+    // Tanda hubung di username diizinkan, lihat src/lib/username.ts.
+    username({ usernameValidator: (u) => POLA_USERNAME.test(u) }),
+    // nextCookies harus menjadi plugin terakhir.
+    nextCookies(),
+  ],
 });
 
 export type Sesi = typeof auth.$Infer.Session;

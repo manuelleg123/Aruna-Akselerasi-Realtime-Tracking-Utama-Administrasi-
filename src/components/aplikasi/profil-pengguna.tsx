@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -21,7 +21,7 @@ function inisial(nama: string): string {
 }
 
 /**
- * Profil di kanan atas bilah atas, dengan menu berisi tombol keluar. Di layar
+ * Profil di kanan atas bilah atas, dengan menu berisi ganti kata sandi dan keluar. Di layar
  * ponsel hanya avatar; nama dan role tampil di dalam menunya.
  */
 export function ProfilPengguna({
@@ -69,6 +69,10 @@ export function ProfilPengguna({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/ganti-sandi")}>
+          <KeyRound />
+          Ganti kata sandi
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={sedangKeluar} onClick={keluar}>
           <LogOut />
           {sedangKeluar ? "Keluar..." : "Keluar"}

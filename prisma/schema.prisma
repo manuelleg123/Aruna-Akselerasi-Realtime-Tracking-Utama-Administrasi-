@@ -1,6 +1,8 @@
-// Skema Prisma ARUNA.
-// Tahap fondasi: hanya tabel dummy `Contoh` dan tabel bawaan Better Auth.
-// Rancangan tabel ARUNA yang sebenarnya menyusul di issue lain.
+// Skema Prisma ARUNA (issue backend, Tahap 1).
+//
+// Tabel ARUNA memakai nama tabel dan kolom snake_case sesuai ERD di
+// docs/backend/issue.md. Tabel Better Auth (user, session, account,
+// verification) tetap memakai nama kolom bawaannya.
 
 generator client {
   provider = "prisma-client"
@@ -11,8 +13,7 @@ datasource db {
   provider = "mysql"
 }
 
-/// Tabel dummy untuk menguji Prisma, form, tabel, dan grafik.
-/// Dihapus setelah skema final ARUNA siap.
+/// Tabel dummy untuk halaman /uji. Dihapus di Tahap 6.
 model Contoh {
   id        Int      @id @default(autoincrement())
   nama      String   @db.VarChar(100)
@@ -23,11 +24,319 @@ model Contoh {
 }
 
 // ---------------------------------------------------------------------------
+// Enum. Nilainya sama dengan konstanta di src/lib/alur/tipe.ts, kecuali yang
+// tidak boleh berisi tanda hubung di Prisma (menu `serah_terima`).
+// ---------------------------------------------------------------------------
+
+enum Role {
+  pengelola
+  kasubbag
+  kepala
+  pj
+  pelaksana
+}
+
+/// Penunjukan pejabat keuangan. Administrator disimpan di `pegawai.admin`.
+enum Jabatan {
+  ppk
+  ppspm
+  bendahara
+}
+
+/// Sama dengan KODE_STATUS.
+enum StatusBerkas {
+  diterima
+  diperiksa
+  dikembalikan
+  ulang
+  diteruskan_ppk
+  diperiksa_ppk
+  diteruskan_ppspm
+  penerbitan_spm
+  diteruskan_bendahara
+  proses_pembayaran
+  selesai
+}
+
+/// KODE_STATUS ditambah `catatan` (catatan pengendalian).
+enum JenisRiwayat {
+  diterima
+  diperiksa
+  dikembalikan
+  ulang
+  diteruskan_ppk
+  diperiksa_ppk
+  diteruskan_ppspm
+  penerbitan_spm
+  diteruskan_bendahara
+  proses_pembayaran
+  selesai
+  catatan
+}
+
+/// Sama dengan TAHAP_KEMBALI.
+enum TahapKembali {
+  penerimaan
+  ppk
+  ppspm
+}
+
+/// `kosong` = belum diisi (null di tipe `Kelengkapan`).
+enum NilaiKelengkapan {
+  ada
+  tidak
+  na
+  kosong
+}
+
+/// `kosong` = belum diisi (null di tipe `ButirPemeriksaan`).
+enum NilaiPemeriksaan {
+  sesuai
+  perbaikan
+  na
+  kosong
+}
+
+/// MENU_DIATUR. Menu Administrator tidak diatur lewat tabel ini.
+enum Menu {
+  dashboard
+  register
+  serah_terima
+  lacak
+}
+
+enum JenisLibur {
+  nasional
+  cuti_bersama
+  daerah
+}
+
+/// Batas pemasukan berkas dan batas lima tahap (BATAS_TAHAP).
+enum KodeBatas {
+  pemasukan
+  admin
+  ppk
+  ppspm
+  bendahara
+  pelaksana
+}
+
+// ---------------------------------------------------------------------------
+// Pegawai dan referensi
+// ---------------------------------------------------------------------------
+
+model Tim {
+  id      Int       @id @default(autoincrement())
+  nama    String    @unique @db.VarChar(100)
+  aktif   Boolean   @default(true)
+  pegawai Pegawai[]
+  berkas  Berkas[]
+
+  @@map("tim")
+}
+
+/// Pengguna dan pegawai dalam satu tabel. `user_id` kosong = belum punya akun.
+model Pegawai {
+  id              Int      @id @default(autoincrement())
+  userId          String?  @unique @map("user_id")
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Nama lengkap dengan gelar.
+  nama            String   @unique @db.VarChar(191)
+  jabatan         String?  @db.VarChar(191)
+  role            Role
+  timId           Int?     @map("tim_id")
+  tim             Tim?     @relation(fields: [timId], references: [id])
+  /// Penunjukan Administrator, paling banyak 2 orang (diperiksa aplikasi).
+  admin           Boolean  @default(false)
+  /// Data tidak dihapus, cukup dinonaktifkan.
+  aktif           Boolean  @default(true)
+  wajibGantiSandi Boolean  @default(false) @map("wajib_ganti_sandi")
+  dibuatPada      DateTime @default(now()) @map("dibuat_pada")
+  diubahPada      DateTime @updatedAt @map("diubah_pada")
+
+  penunjukan      PenunjukanPejabat?  @relation("PenunjukanPegawai")
+  menunjuk        PenunjukanPejabat[] @relation("PenunjukanOleh")
+  berkasPelaksana Berkas[]            @relation("BerkasPelaksana")
+  berkasPenerima  Berkas[]            @relation("BerkasPenerima")
+  riwayat         RiwayatBerkas[]
+
+  @@index([timId])
+  @@map("pegawai")
+}
+
+/// Satu baris per jabatan. Satu pegawai tidak boleh merangkap (unik).
+model PenunjukanPejabat {
+  jabatan        Jabatan  @id
+  pegawaiId      Int      @unique @map("pegawai_id")
+  pegawai        Pegawai  @relation("PenunjukanPegawai", fields: [pegawaiId], references: [id])
+  ditunjukOlehId Int?     @map("ditunjuk_oleh_id")
+  ditunjukOleh   Pegawai? @relation("PenunjukanOleh", fields: [ditunjukOlehId], references: [id])
+  ditunjukPada   DateTime @default(now()) @map("ditunjuk_pada")
+
+  @@index([ditunjukOlehId])
+  @@map("penunjukan_pejabat")
+}
+
+model Kegiatan {
+  id     Int      @id @default(autoincrement())
+  nama   String   @unique @db.VarChar(191)
+  aktif  Boolean  @default(true)
+  berkas Berkas[]
+
+  @@map("kegiatan")
+}
+
+/// Distrik tujuan perjalanan dinas.
+model Tujuan {
+  id     Int      @id @default(autoincrement())
+  nama   String   @unique @db.VarChar(191)
+  aktif  Boolean  @default(true)
+  berkas Berkas[]
+
+  @@map("tujuan")
+}
+
+// ---------------------------------------------------------------------------
+// Berkas
+// ---------------------------------------------------------------------------
+
+model Berkas {
+  id             Int          @id @default(autoincrement())
+  /// "SPJ-YY-NNN", dari penomoran_berkas.
+  nomor          String       @unique @db.VarChar(20)
+  pelaksanaId    Int          @map("pelaksana_id")
+  pelaksana      Pegawai      @relation("BerkasPelaksana", fields: [pelaksanaId], references: [id])
+  /// Salinan tim pelaksana saat diserahkan (Umum bila pelaksana tanpa tim).
+  timId          Int          @map("tim_id")
+  tim            Tim          @relation(fields: [timId], references: [id])
+  kegiatanId     Int          @map("kegiatan_id")
+  kegiatan       Kegiatan     @relation(fields: [kegiatanId], references: [id])
+  tujuanId       Int          @map("tujuan_id")
+  tujuan         Tujuan       @relation(fields: [tujuanId], references: [id])
+  nomorSt        String       @map("nomor_st") @db.VarChar(191)
+  tanggalMulai   DateTime     @map("tanggal_mulai") @db.Date
+  tanggalSelesai DateTime     @map("tanggal_selesai") @db.Date
+  /// Nama orang yang menyerahkan, teks bebas.
+  penyerah       String       @db.VarChar(191)
+  penerimaId     Int          @map("penerima_id")
+  penerima       Pegawai      @relation("BerkasPenerima", fields: [penerimaId], references: [id])
+  /// Selalu sama dengan entri status terakhir di riwayat.
+  status         StatusBerkas
+
+  kelengkapan KelengkapanBerkas[]
+  pemeriksaan PemeriksaanBerkas[]
+  riwayat     RiwayatBerkas[]
+
+  @@index([pelaksanaId])
+  @@index([timId])
+  @@index([kegiatanId])
+  @@index([tujuanId])
+  @@index([penerimaId])
+  @@index([status])
+  @@index([nomorSt])
+  @@map("berkas")
+}
+
+/// Checklist kelengkapan oleh Tim Administrasi. `kode` dari KODE_KELENGKAPAN.
+model KelengkapanBerkas {
+  berkasId Int              @map("berkas_id")
+  berkas   Berkas           @relation(fields: [berkasId], references: [id], onDelete: Cascade)
+  kode     String           @db.VarChar(32)
+  nilai    NilaiKelengkapan @default(kosong)
+
+  @@id([berkasId, kode])
+  @@map("kelengkapan_berkas")
+}
+
+/// Checklist pemeriksaan PPK. `kode` dari KODE_PEMERIKSAAN.
+model PemeriksaanBerkas {
+  berkasId          Int              @map("berkas_id")
+  berkas            Berkas           @relation(fields: [berkasId], references: [id], onDelete: Cascade)
+  kode              String           @db.VarChar(32)
+  nilai             NilaiPemeriksaan @default(kosong)
+  catatan           String?          @db.Text
+  catatanSebelumnya String?          @map("catatan_sebelumnya") @db.Text
+
+  @@id([berkasId, kode])
+  @@map("pemeriksaan_berkas")
+}
+
+/// Riwayat hanya bertambah, tidak diubah atau dihapus.
+model RiwayatBerkas {
+  id           Int            @id @default(autoincrement())
+  berkasId     Int            @map("berkas_id")
+  berkas       Berkas         @relation(fields: [berkasId], references: [id], onDelete: Cascade)
+  jenis        JenisRiwayat
+  /// Hanya untuk jenis "dikembalikan".
+  tahapKembali TahapKembali?  @map("tahap_kembali")
+  keterangan   String?        @db.Text
+  olehId       Int            @map("oleh_id")
+  oleh         Pegawai        @relation(fields: [olehId], references: [id])
+  /// UTC, ditentukan server.
+  waktu        DateTime       @db.DateTime(3)
+  butir        ButirKembali[]
+
+  @@index([berkasId, waktu])
+  @@index([olehId])
+  @@map("riwayat_berkas")
+}
+
+/// Butir alasan pengembalian. Urutan dibaca mengikuti konstanta checklist.
+model ButirKembali {
+  riwayatId Int           @map("riwayat_id")
+  riwayat   RiwayatBerkas @relation(fields: [riwayatId], references: [id], onDelete: Cascade)
+  kode      String        @db.VarChar(32)
+  catatan   String        @db.Text
+
+  @@id([riwayatId, kode])
+  @@map("butir_kembali")
+}
+
+// ---------------------------------------------------------------------------
+// Pengaturan
+// ---------------------------------------------------------------------------
+
+/// Ada baris = role boleh membuka menu itu.
+model HakAksesMenu {
+  role Role
+  menu Menu
+
+  @@id([role, menu])
+  @@map("hak_akses_menu")
+}
+
+model HariLibur {
+  tanggal    DateTime   @id @db.Date
+  keterangan String     @db.VarChar(191)
+  jenis      JenisLibur
+
+  @@map("hari_libur")
+}
+
+model BatasWaktu {
+  kode      KodeBatas @id
+  hariKerja Int       @map("hari_kerja")
+
+  @@map("batas_waktu")
+}
+
+/// Nomor urut berkas terakhir per tahun (WIT). Urutan mulai dari 001 tiap tahun.
+model PenomoranBerkas {
+  tahun         Int @id
+  nomorTerakhir Int @default(0) @map("nomor_terakhir")
+
+  @@map("penomoran_berkas")
+}
+
+// ---------------------------------------------------------------------------
 // Tabel bawaan Better Auth. Dibuat ulang dengan:
 //   npx auth generate --config src/lib/auth.ts --output prisma/schema.prisma
-// Setelah generate, ubah `@@index([userId(length: 191)])` menjadi
-// `@@index([userId])`. userId sudah VARCHAR(191), jadi panjang prefiks itu
-// membuat `prisma migrate dev` terus mendeteksi perubahan di MySQL/MariaDB.
+// Setelah generate:
+// - ubah `@@index([userId(length: 191)])` menjadi `@@index([userId])`.
+//   userId sudah VARCHAR(191), jadi panjang prefiks itu membuat
+//   `prisma migrate dev` terus mendeteksi perubahan di MySQL/MariaDB.
+// - tambahkan kembali relasi `pegawai Pegawai?` di model User.
+// Kolom `user.role` sengaja tidak ada: role disimpan di tabel pegawai.
 // ---------------------------------------------------------------------------
 
 model User {
@@ -40,9 +349,9 @@ model User {
   updatedAt       DateTime  @updatedAt
   username        String?
   displayUsername String?   @db.Text
-  role            String?   @db.Text
   sessions        Session[]
   accounts        Account[]
+  pegawai         Pegawai?
 
   @@unique([email])
   @@unique([username])

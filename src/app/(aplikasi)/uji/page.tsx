@@ -10,7 +10,9 @@ import {
 } from "@/components/ui/card";
 import { Wadah } from "@/components/wadah";
 import { prisma } from "@/lib/prisma";
-import { wajibLogin } from "@/lib/sesi";
+import { KartuAksesDitolak } from "@/components/aplikasi/wajib-akses";
+import { menuDiizinkan } from "@/lib/alur/akses";
+import { wajibHalaman } from "@/lib/sesi";
 import { DemoHariKerja } from "./demo-hari-kerja";
 import { FormContoh } from "./form-contoh";
 import { GrafikContoh } from "./grafik-contoh";
@@ -45,7 +47,17 @@ async function ambilData(): Promise<BarisContoh[]> {
 }
 
 async function IsiUji() {
-  await wajibLogin("/uji");
+  // Halaman uji hanya untuk Administrator (menu Panel Admin).
+  const { identitas, hakAkses, diizinkan } = await wajibHalaman("/uji", "admin");
+  if (!diizinkan) {
+    return (
+      <KartuAksesDitolak
+        menu="admin"
+        role={identitas.pengguna.role}
+        pertama={menuDiizinkan(identitas.pengguna, hakAkses)[0]}
+      />
+    );
+  }
   const data = await ambilData();
   const hariIni = format(new Date(), "yyyy-MM-dd");
 
