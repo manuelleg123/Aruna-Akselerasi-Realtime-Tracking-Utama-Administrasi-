@@ -13,6 +13,7 @@ export const LABEL_MENU: Record<KunciMenu, string> = {
   register: "Daftar Pengajuan Berkas",
   "serah-terima": "Serah Terima",
   lacak: "Lacak SPJ",
+  referensi: "Data Referensi",
   admin: "Panel Admin",
 };
 
@@ -32,7 +33,10 @@ export const LABEL_ADMIN = "Administrator";
 export const BATAS_ADMIN = 2;
 
 /** Menu tambahan untuk Administrator, di atas menu role asal. Tetap, tidak bisa diubah. */
-export const MENU_ADMIN: readonly KunciMenu[] = ["admin", "dashboard", "register", "lacak"];
+export const MENU_ADMIN: readonly KunciMenu[] = ["admin", "referensi", "dashboard", "register", "lacak"];
+
+/** Role yang selalu boleh membuka Data Referensi (Kasubbag Umum), selain Administrator. */
+export const ROLE_REFERENSI: Role = "kasubbag";
 
 /** Lacak SPJ selalu terbuka: setiap pegawai bisa menjadi pelaksana perjalanan dinas. */
 export const MENU_TERKUNCI: KunciMenu = "lacak";
@@ -48,16 +52,31 @@ export const HAK_AKSES_BAWAAN: HakAkses = {
 type PemegangAkses = Pick<Pengguna, "role" | "admin">;
 
 /**
+ * Data Referensi (kegiatan dan distrik tujuan): Kasubbag Umum dan
+ * Administrator. Haknya tetap di kode seperti Panel Admin, bukan lewat matriks
+ * hak akses, jadi tidak bisa dibuka atau ditutup dari Panel Admin.
+ */
+export function bolehKelolaReferensi(pengguna: PemegangAkses): boolean {
+  return pengguna.role === ROLE_REFERENSI || pengguna.admin === true;
+}
+
+/**
  * Menu yang boleh dibuka seorang pengguna: menu role-nya dari matriks hak
- * akses, ditambah menu Administrator bila ia ditunjuk sebagai admin. Urutan
- * tampil di sidebar diatur `KELOMPOK_MENU` (src/config/navigasi.ts).
+ * akses, Data Referensi untuk Kasubbag Umum dan Administrator, ditambah menu
+ * Administrator bila ia ditunjuk sebagai admin. Urutan tampil di sidebar
+ * diatur `KELOMPOK_MENU` (src/config/navigasi.ts).
  */
 export function menuDiizinkan(pengguna: PemegangAkses, hakAkses: HakAkses): KunciMenu[] {
   const dariRole = MENU_DIATUR.filter(
     (m) => m === MENU_TERKUNCI || hakAkses[pengguna.role].includes(m),
   );
-  if (!pengguna.admin) return dariRole;
-  return [...MENU_DIATUR.filter((m) => dariRole.includes(m) || MENU_ADMIN.includes(m)), "admin"];
+  const referensi: KunciMenu[] = bolehKelolaReferensi(pengguna) ? ["referensi"] : [];
+  if (!pengguna.admin) return [...dariRole, ...referensi];
+  return [
+    ...MENU_DIATUR.filter((m) => dariRole.includes(m) || MENU_ADMIN.includes(m)),
+    ...referensi,
+    "admin",
+  ];
 }
 
 export function bolehBuka(pengguna: PemegangAkses, hakAkses: HakAkses, menu: KunciMenu): boolean {

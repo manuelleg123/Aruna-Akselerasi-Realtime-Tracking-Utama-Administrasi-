@@ -134,7 +134,7 @@ describe("putuskan", () => {
   });
 
   it("setiap role hanya boleh membuka menunya sendiri", () => {
-    const semua: KunciMenu[] = [...MENU_DIATUR, "admin"];
+    const semua: KunciMenu[] = [...MENU_DIATUR, "referensi", "admin"];
     for (const role of ROLE) {
       const identitas = identitasAktif({ role });
       if (identitas.status !== "aktif") throw new Error("harus aktif");
@@ -152,6 +152,22 @@ describe("putuskan", () => {
     expect(putuskan(identitasAktif({ admin: true }), hak, "admin").jenis).toBe("boleh");
     expect(putuskan(identitasAktif({ role: "pengelola" }), hak, "admin").jenis).toBe("menu-ditolak");
     expect(putuskan(identitasAktif({ role: "kepala" }), hak, "admin").jenis).toBe("menu-ditolak");
+  });
+
+  it("Data Referensi hanya untuk Kasubbag Umum dan Administrator, tidak dari matriks hak akses", () => {
+    expect(putuskan(identitasAktif({ role: "kasubbag" }), hak, "referensi").jenis).toBe("boleh");
+    expect(putuskan(identitasAktif({ admin: true }), hak, "referensi").jenis).toBe("boleh");
+    for (const role of ["pengelola", "kepala", "pj", "pelaksana"] as const) {
+      expect(putuskan(identitasAktif({ role }), hak, "referensi").jenis, role).toBe("menu-ditolak");
+    }
+    expect(pesanKeputusan({ jenis: "menu-ditolak", menu: "referensi" }, "pengelola")).toBe(
+      "Menu Data Referensi tidak dibuka untuk role Pengelola keuangan.",
+    );
+    // Kasubbag tetap tidak bisa membuka Panel Admin.
+    expect(putuskan(identitasAktif({ role: "kasubbag" }), hak, "admin").jenis).toBe("menu-ditolak");
+    // Matriks hak akses kosong tidak menutup Data Referensi untuk Kasubbag.
+    const kosong = keHakAkses([]);
+    expect(putuskan(identitasAktif({ role: "kasubbag" }), kosong, "referensi").jenis).toBe("boleh");
   });
 
   it("mengikuti isi tabel, bukan hak akses bawaan", () => {

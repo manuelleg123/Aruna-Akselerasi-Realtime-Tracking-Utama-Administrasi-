@@ -24,6 +24,7 @@ export const config = {
     "/berkas/:path*",
     "/serah-terima/:path*",
     "/lacak/:path*",
+    "/referensi/:path*",
     "/admin/:path*",
     "/ganti-sandi/:path*",
     "/akun-ditolak/:path*",

@@ -3,6 +3,7 @@ import {
   FileInput,
   LayoutDashboard,
   type LucideIcon,
+  Library,
   MapPinned,
   ShieldCheck,
 } from "lucide-react";
@@ -35,7 +36,10 @@ export const KELOMPOK_MENU: readonly (readonly ItemMenu[])[] = [
     },
     { kunci: "lacak", label: LABEL_MENU.lacak, href: "/lacak", ikon: MapPinned },
   ],
-  [{ kunci: "admin", label: LABEL_MENU.admin, href: "/admin/pengguna", ikon: ShieldCheck }],
+  [
+    { kunci: "referensi", label: LABEL_MENU.referensi, href: "/referensi", ikon: Library },
+    { kunci: "admin", label: LABEL_MENU.admin, href: "/admin/pengguna", ikon: ShieldCheck },
+  ],
 ];
 
 const MENU: readonly ItemMenu[] = KELOMPOK_MENU.flat();

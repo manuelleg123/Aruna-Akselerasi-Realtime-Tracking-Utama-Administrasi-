@@ -151,8 +151,13 @@ export type Pengguna = {
 /** Pegawai yang belum punya akun tetapi bisa menjadi pelaksana. */
 export type Pegawai = { nama: string; tim: Tim };
 
+/** Menu yang haknya diatur matriks hak akses (Panel Admin) dan tabel hak_akses_menu. */
 export const MENU_DIATUR = ["dashboard", "register", "serah-terima", "lacak"] as const;
-export type KunciMenu = (typeof MENU_DIATUR)[number] | "admin";
+/**
+ * Semua menu. `referensi` (Data Referensi) dan `admin` (Panel Admin) haknya
+ * tetap di kode (`menuDiizinkan`, src/lib/alur/akses.ts), tidak lewat matriks.
+ */
+export type KunciMenu = (typeof MENU_DIATUR)[number] | "referensi" | "admin";
 
 export type HakAkses = Record<RoleDiatur, KunciMenu[]>;
 

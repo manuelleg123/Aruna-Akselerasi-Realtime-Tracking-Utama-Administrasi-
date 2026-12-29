@@ -1,14 +1,18 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Library } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useAksiBerkas } from "@/components/aplikasi/aksi-berkas";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
+import { KeadaanKosong } from "@/components/alur/keadaan-kosong";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { bolehKelolaReferensi } from "@/lib/alur/akses";
 import { daftarPelaksana } from "@/lib/alur/lacak";
 import { batasPemasukan, hariTerlambat, tanggalWIT } from "@/lib/alur/waktu";
 import { formatTanggal, formatWaktu } from "@/lib/format";
@@ -45,6 +49,27 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   });
   const tanggalSah = /^\d{4}-\d{2}-\d{2}$/.test(selesai ?? "");
   const terlambat = tanggalSah ? hariTerlambat(selesai, sekarang, kalender) : 0;
+
+  // Tanpa kegiatan atau distrik tujuan aktif, berkas tidak bisa dicatat.
+  const kosong = [
+    data.kegiatan.length === 0 && "kegiatan",
+    data.distrik.length === 0 && "distrik tujuan",
+  ].filter(Boolean);
+  if (kosong.length > 0) {
+    return (
+      <KeadaanKosong
+        ikon={Library}
+        pesan={`Belum ada ${kosong.join(" dan ")} yang aktif. Datanya perlu ditambahkan dulu oleh Kasubbag Umum atau Administrator di menu Data Referensi.`}
+        className="rounded-xl border border-dashed border-border"
+      >
+        {bolehKelolaReferensi(pengguna) && (
+          <Button render={<Link href="/referensi" />} nativeButton={false} variant="outline">
+            Buka Data Referensi
+          </Button>
+        )}
+      </KeadaanKosong>
+    );
+  }
 
   const isian = (
     name: NamaIsian,

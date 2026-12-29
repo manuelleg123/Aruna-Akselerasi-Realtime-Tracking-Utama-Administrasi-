@@ -12,10 +12,12 @@ import {
   lingkupLacak,
   type IdentitasKlien,
 } from "@/lib/data/identitas";
+import type { BarisReferensi } from "@/lib/data/aturan-referensi";
 import { ambilDataDashboard, ambilLamaProsesTahap } from "@/lib/data/kueri";
 import { keBerkas, keKalender } from "@/lib/data/pemeta";
 import { prisma } from "@/lib/prisma";
 import { ambilHakAkses, ambilIdentitas } from "@/lib/sesi";
+import type { JenisReferensi } from "@/lib/validasi/aksi-referensi";
 
 /*
  * Lapisan baca dari database (Tahap 3 issue backend). Setiap fungsi yang
@@ -107,7 +109,12 @@ export async function ambilDataRegister(): Promise<DataHalaman> {
   await wajibMenu("register");
   const [berkas, kegiatan] = await Promise.all([
     cariBerkas(),
-    prisma.kegiatan.findMany({ select: { nama: true }, orderBy: { id: "asc" } }),
+    // Filter kegiatan: yang aktif, ditambah yang nonaktif selama masih punya berkas.
+    prisma.kegiatan.findMany({
+      where: { OR: [{ aktif: true }, { berkas: { some: {} } }] },
+      select: { nama: true },
+      orderBy: { id: "asc" },
+    }),
   ]);
   return { berkas, kegiatan: kegiatan.map((k) => k.nama) };
 }
@@ -116,6 +123,27 @@ export async function ambilDataRegister(): Promise<DataHalaman> {
 export async function ambilDataDetail(nomor: string): Promise<DataHalaman> {
   await wajibMenu("register");
   return { berkas: await cariBerkas({ nomor }) };
+}
+
+/**
+ * Data Referensi: semua kegiatan dan distrik tujuan, termasuk yang nonaktif,
+ * beserta jumlah berkas yang memakainya. Hanya untuk Kasubbag Umum dan
+ * Administrator.
+ */
+export async function ambilDataReferensi(): Promise<Record<JenisReferensi, BarisReferensi[]>> {
+  await wajibMenu("referensi");
+  const pilih = { id: true, nama: true, aktif: true, _count: { select: { berkas: true } } } as const;
+  const [kegiatan, tujuan] = await Promise.all([
+    prisma.kegiatan.findMany({ select: pilih, orderBy: { id: "asc" } }),
+    prisma.tujuan.findMany({ select: pilih, orderBy: { id: "asc" } }),
+  ]);
+  const ke = (b: (typeof kegiatan)[number]): BarisReferensi => ({
+    id: String(b.id),
+    nama: b.nama,
+    aktif: b.aktif,
+    jumlahBerkas: b._count.berkas,
+  });
+  return { kegiatan: kegiatan.map(ke), tujuan: tujuan.map(ke) };
 }
 
 /** Serah Terima: pelaksana, kegiatan, dan tujuan yang aktif, serta nomor urut berikutnya. */

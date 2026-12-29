@@ -273,6 +273,7 @@ describe("hak akses menu", () => {
       "dashboard",
       "register",
       "lacak",
+      "referensi",
       "admin",
     ]);
     expect(menuDiizinkan({ role: "pengelola", admin: true }, HAK_AKSES_BAWAAN)).toEqual([
@@ -280,6 +281,7 @@ describe("hak akses menu", () => {
       "register",
       "serah-terima",
       "lacak",
+      "referensi",
       "admin",
     ]);
   });

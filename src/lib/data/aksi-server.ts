@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { DataAruna, HakAkses, Pengguna } from "@/lib/alur/tipe";
 import { tanggalWIT } from "@/lib/alur/waktu";
 import { jalankanAksi } from "@/lib/data/aksi";
+import { tolakPilihanSerahTerima } from "@/lib/data/aturan-referensi";
 import { INCLUDE_BERKAS } from "@/lib/data/basis-data";
 import { bedaBerkas, type BedaBerkas } from "@/lib/data/beda-berkas";
 import { keBerkas } from "@/lib/data/pemeta";
@@ -33,6 +34,21 @@ const tolak = (pesan: string, konflik?: boolean): never => {
   throw new TolakAksi({ ok: false, pesan, ...(konflik && { konflik }) });
 };
 type Pelaku = { pengguna: Pengguna; pegawaiId: number };
+
+/**
+ * Kegiatan atau distrik tujuan untuk serah terima baru, dengan kunci baca
+ * (LOCK IN SHARE MODE): penonaktifan yang bersamaan dari Data Referensi
+ * menunggu sampai serah terima ini selesai, jadi berkas baru tidak pernah
+ * tercatat dengan data yang sudah nonaktif. Ditolak bila tidak ada atau nonaktif.
+ */
+async function pilihanReferensi(tx: Tx, jenis: "kegiatan" | "tujuan", nama: string): Promise<number> {
+  const baris = await tx.$queryRaw<{ id: number | bigint; aktif: number | boolean }[]>`
+    SELECT id, aktif FROM ${Prisma.raw(jenis)} WHERE nama = ${nama} LOCK IN SHARE MODE`;
+  const b = baris[0];
+  const ditolak = tolakPilihanSerahTerima(jenis, nama, b ? { aktif: Boolean(Number(b.aktif)) } : null);
+  if (ditolak) return tolak(ditolak);
+  return Number(b!.id);
+}
 
 /** Data minimum untuk `jalankanAksi`: satu berkas dan hak akses dari tabel. */
 function dataUntukAksi(hakAkses: HakAkses, ubah: Partial<DataAruna>): DataAruna {
@@ -141,18 +157,16 @@ async function serahTerima(
   hakAkses: HakAkses,
 ): Promise<HasilAksiBerkas> {
   const { input } = aksi;
-  const [pelaksana, kegiatan, tujuan, umum] = await Promise.all([
+  const [pelaksana, umum] = await Promise.all([
     tx.pegawai.findFirst({
       where: { nama: input.pelaksana, aktif: true },
       select: { id: true, tim: { select: { id: true, nama: true } } },
     }),
-    tx.kegiatan.findFirst({ where: { nama: input.kegiatan, aktif: true }, select: { id: true } }),
-    tx.tujuan.findFirst({ where: { nama: input.tujuan, aktif: true }, select: { id: true } }),
     tx.tim.findUnique({ where: { nama: "Umum" }, select: { id: true } }),
   ]);
   if (!pelaksana) return tolak("Pelaksana tidak ditemukan atau sudah nonaktif.");
-  if (!kegiatan) return tolak("Kegiatan tidak ditemukan atau sudah nonaktif.");
-  if (!tujuan) return tolak("Distrik tujuan tidak ditemukan atau sudah nonaktif.");
+  const kegiatanId = await pilihanReferensi(tx, "kegiatan", input.kegiatan);
+  const tujuanId = await pilihanReferensi(tx, "tujuan", input.tujuan);
   // Pelaksana tanpa tim dicatat sebagai tim Umum (keputusan desain nomor 1).
   const tim = pelaksana.tim ?? (umum && { id: umum.id, nama: "Umum" });
   if (!tim) throw new Error("Tim Umum tidak ada di tabel tim.");
@@ -184,8 +198,8 @@ async function serahTerima(
       nomor: b.id,
       pelaksanaId: pelaksana.id,
       timId: tim.id,
-      kegiatanId: kegiatan.id,
-      tujuanId: tujuan.id,
+      kegiatanId,
+      tujuanId,
       nomorSt: b.nomorST,
       tanggalMulai: new Date(`${b.mulai}T00:00:00.000Z`),
       tanggalSelesai: new Date(`${b.selesai}T00:00:00.000Z`),

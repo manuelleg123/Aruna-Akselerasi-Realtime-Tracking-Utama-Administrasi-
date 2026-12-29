@@ -8,7 +8,7 @@ const kunci = (diizinkan: readonly KunciMenu[]) =>
 
 describe("menuUntuk", () => {
   it("Administrator: tiga kelompok dengan urutan tetap", () => {
-    expect(kunci(MENU_ADMIN)).toEqual([["dashboard"], ["register", "lacak"], ["admin"]]);
+    expect(kunci(MENU_ADMIN)).toEqual([["dashboard"], ["register", "lacak"], ["referensi", "admin"]]);
   });
 
   it("urutan tidak bergantung pada urutan hak akses", () => {
