@@ -4,40 +4,48 @@
  * Dijalankan oleh cron sekali sehari pada hari kerja, misalnya:
  *   0 8 * * 1-5  cd /path/ke/aruna && npm run pengingat
  *
- * Saat ini hanya mencatat log bahwa script berjalan. Logika pengingat
- * (misalnya SPJ yang melewati tenggat) ditambahkan setelah skema final siap.
+ * Hari kerja ditentukan dari tanggal WIT dan tabel `hari_libur`, sama dengan
+ * hitungan di aplikasi. Isi pengingat (misalnya SPJ yang melewati tenggat)
+ * belum dikerjakan; pengirimannya di luar cakupan issue backend.
  */
+import "dotenv/config";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { format } from "date-fns";
-import { isHariKerja } from "../src/lib/hari-kerja";
+import { formatWaktu } from "@/lib/format";
+import { hariKerjaWIT } from "@/lib/hari-kerja-wit";
+import { keKalender } from "@/lib/data/pemeta";
+import { prisma } from "@/lib/prisma";
 
 const FOLDER_LOG = path.join(process.cwd(), "logs");
 const BERKAS_LOG = path.join(FOLDER_LOG, "pengingat.log");
 
 async function catat(pesan: string) {
-  const baris = `[${format(new Date(), "yyyy-MM-dd HH:mm:ss")}] ${pesan}`;
+  const baris = `[${formatWaktu(new Date().toISOString())} WIT] ${pesan}`;
   console.log(baris);
   await mkdir(FOLDER_LOG, { recursive: true });
   await appendFile(BERKAS_LOG, baris + "\n", "utf8");
 }
 
 async function main() {
-  const hariIni = new Date();
   await catat("Pengingat harian berjalan.");
 
-  // Cron sudah dibatasi Senin sampai Jumat, tetapi hari libur nasional
-  // hanya diketahui aplikasi, jadi dicek lagi di sini.
-  if (!isHariKerja(hariIni)) {
-    await catat("Hari ini bukan hari kerja, pengingat dilewati.");
+  const libur = await prisma.hariLibur.findMany({ select: { tanggal: true } });
+  const { hariLibur } = keKalender(libur, []);
+  // Cron sudah dibatasi Senin sampai Jumat, tetapi hari libur dan cuti bersama
+  // hanya ada di tabel, jadi dicek lagi di sini.
+  const hariIni = hariKerjaWIT(new Date(), hariLibur);
+  if (!hariIni.hariKerja) {
+    await catat(`${hariIni.tanggal} bukan hari kerja, pengingat dilewati.`);
     return;
   }
 
-  // TODO: kirim pengingat setelah skema SPJ dan menu "Perlu tindakan saya" siap.
-  await catat("Belum ada pengingat yang dikirim (kerangka).");
+  // TODO: susun pengingat setelah menu "Perlu tindakan saya" ada.
+  await catat(`${hariIni.tanggal} hari kerja. Belum ada pengingat yang dikirim (kerangka).`);
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+main()
+  .catch(async (err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

@@ -184,7 +184,6 @@ describe("data identitas untuk peramban", () => {
     expect(klien.kasubbag).toEqual([]);
     expect(menuDiizinkan(pelaksana, klien)).toEqual(menuDiizinkan(pelaksana, hak));
     expect(hakAksesUntukKlien(kePengguna(pegawai({ admin: true })), hak)).toEqual(hak);
-    expect(hakAksesUntukKlien(pelaksana, hak, true)).toEqual(hak);
   });
 
   it("lingkup Lacak SPJ: pelaksana dirinya, PJ timnya, lainnya dan Administrator semua", () => {

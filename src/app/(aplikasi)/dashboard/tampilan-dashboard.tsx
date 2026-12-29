@@ -18,7 +18,6 @@ import { LencanaStatus, warnaStatus } from "@/components/alur/lencana-status";
 import { DaftarBatang } from "@/components/blok/daftar-batang";
 import { JudulBlok } from "@/components/blok/judul-blok";
 import { BarisMetrik, type Metrik } from "@/components/blok/kartu-metrik";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -107,14 +106,11 @@ export function TampilanDashboard({
       <BarisMetrik metrik={metrik} />
 
       <div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-xl font-medium text-balance">
-            {r.perhatian.length
-              ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
-              : "Semua berkas bergerak sesuai alur"}
-          </h2>
-          <Badge variant="outline">Data contoh</Badge>
-        </div>
+        <h2 className="text-xl font-medium text-balance">
+          {r.perhatian.length
+            ? `${r.perhatian.length} berkas perlu ditindaklanjuti`
+            : "Semua berkas bergerak sesuai alur"}
+        </h2>
         <p className="text-sm text-muted-foreground">
           Per {formatWaktu(sekarang)} WIT. {r.berkasBerjalan} berkas masih berjalan dari{" "}
           {r.totalBerkas} berkas yang tercatat serah terimanya.

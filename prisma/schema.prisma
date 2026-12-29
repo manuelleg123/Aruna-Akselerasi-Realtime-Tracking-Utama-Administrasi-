@@ -13,16 +13,6 @@ datasource db {
   provider = "mysql"
 }
 
-/// Tabel dummy untuk halaman /uji. Dihapus di Tahap 6.
-model Contoh {
-  id        Int      @id @default(autoincrement())
-  nama      String   @db.VarChar(100)
-  tanggal   DateTime @db.Date
-  createdAt DateTime @default(now())
-
-  @@map("contoh")
-}
-
 // ---------------------------------------------------------------------------
 // Enum. Nilainya sama dengan konstanta di src/lib/alur/tipe.ts, kecuali yang
 // tidak boleh berisi tanda hubung di Prisma (menu `serah_terima`).

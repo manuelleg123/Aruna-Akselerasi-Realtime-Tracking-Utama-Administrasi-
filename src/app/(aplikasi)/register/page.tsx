@@ -1,5 +1,6 @@
 import { DataHalamanAruna } from "@/components/aplikasi/penyedia-data";
 import { HalamanAplikasi } from "@/components/aplikasi/halaman-aplikasi";
+import { PenyegaranBerkala } from "@/components/aplikasi/penyegaran-berkala";
 import { ambilDataRegister } from "@/lib/data/basis-data";
 import { TampilanRegister } from "./tampilan-register";
 
@@ -16,6 +17,7 @@ async function IsiRegister({ sekarang }: { sekarang: string }) {
   return (
     <DataHalamanAruna data={await ambilDataRegister()}>
       <TampilanRegister sekarang={sekarang} />
+      <PenyegaranBerkala />
     </DataHalamanAruna>
   );
 }

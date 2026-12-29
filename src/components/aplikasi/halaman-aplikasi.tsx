@@ -3,7 +3,7 @@ import { Wadah } from "@/components/wadah";
 import { menuDiizinkan } from "@/lib/alur/akses";
 import type { KunciMenu } from "@/lib/alur/tipe";
 import { wajibHalaman } from "@/lib/sesi";
-import { KartuAksesDitolak, WajibAkses } from "./wajib-akses";
+import { KartuAksesDitolak } from "./wajib-akses";
 
 type Props = {
   /** Path halaman, untuk kembali setelah login atau ganti kata sandi. */
@@ -44,5 +44,5 @@ async function IsiHalaman({ asal, menu, children }: Props) {
     );
   }
   const sekarang = new Date().toISOString();
-  return <WajibAkses menu={menu}>{children(sekarang)}</WajibAkses>;
+  return children(sekarang);
 }

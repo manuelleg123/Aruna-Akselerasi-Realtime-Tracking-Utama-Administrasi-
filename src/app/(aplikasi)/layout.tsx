@@ -17,7 +17,7 @@ import { ambilIdentitas } from "@/lib/sesi";
  * di sini juga perlu ditambahkan ke `matcher` di src/proxy.ts.
  *
  * Identitas akun dikirim ke klien sebagai promise tanpa ditunggu, lalu dibaca
- * di dalam <Suspense> (sidebar, pratinjau, isi halaman), agar shell tetap
+ * di dalam <Suspense> (sidebar, isi halaman), agar shell tetap
  * masuk static shell. Data berkas tiap halaman dibaca dari database oleh
  * halamannya sendiri (src/lib/data/basis-data.ts).
  */

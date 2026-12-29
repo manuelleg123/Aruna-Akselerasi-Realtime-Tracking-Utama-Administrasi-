@@ -58,8 +58,6 @@ const JUDUL_LAIN: { awalan: string; judul: string }[] = [
   { awalan: "/berkas", judul: "Detail berkas" },
   { awalan: "/serah-terima", judul: LABEL_MENU["serah-terima"] },
   { awalan: "/admin", judul: LABEL_MENU.admin },
-  // Tidak ada di sidebar; dihapus bersama tabel Contoh di issue backend.
-  { awalan: "/uji", judul: "Uji dependency" },
 ];
 
 /** Judul halaman untuk bilah atas, dari menu yang path-nya cocok. */

@@ -219,8 +219,8 @@ async function serahTerima(
  * status, isi checklist, dan catatan pengendalian (Tahap 4 issue backend).
  *
  * Pelaku dan waktu ditentukan di sini dari sesi dan jam server; peramban hanya
- * mengirim aksi dan versi berkas yang sedang dilihat. Pratinjau role di
- * peramban tidak berpengaruh: pelaku selalu akun yang login.
+ * mengirim aksi dan versi berkas yang sedang dilihat. Pelaku selalu akun
+ * yang login.
  */
 export async function jalankanAksiBerkas(
   masukan: unknown,

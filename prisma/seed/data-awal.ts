@@ -279,3 +279,30 @@ export function uraiDataAwal(teks: Record<FileDataAwal, string>): DataAwal {
   if (galat.length > 0) throw new GalatDataAwal(galat);
   return { tim, kegiatan, tujuan, pegawai, hariLibur, batasWaktu, hakAkses };
 }
+
+/** Baris pegawai di database setelah seed, cukup untuk memeriksa batas. */
+export type PegawaiHasilSeed = { nama: string; role: Role; admin: boolean; aktif: boolean };
+
+/**
+ * Memeriksa isi tabel pegawai SETELAH seed menulis, sebelum transaksi
+ * di-commit. CSV bisa sah sendiri tetapi melanggar batas bila digabung dengan
+ * data yang disimpan dari Panel Admin (mis. Administrator ketiga). Daftar
+ * kosong berarti aman.
+ */
+export function periksaHasilSeed(pegawai: readonly PegawaiHasilSeed[]): string[] {
+  const galat: string[] = [];
+  const admin = pegawai.filter((p) => p.admin && p.aktif);
+  if (admin.length === 0) galat.push("tidak ada Administrator aktif.");
+  if (admin.length > BATAS_ADMIN) {
+    galat.push(
+      `akan ada ${admin.length} Administrator (${admin.map((p) => p.nama).join(", ")}), paling banyak ${BATAS_ADMIN}.`,
+    );
+  }
+  const kepala = pegawai.filter((p) => p.role === "kepala" && p.aktif);
+  if (kepala.length > 1) {
+    galat.push(
+      `akan ada ${kepala.length} Pimpinan aktif (${kepala.map((p) => p.nama).join(", ")}), hanya boleh satu.`,
+    );
+  }
+  return galat;
+}

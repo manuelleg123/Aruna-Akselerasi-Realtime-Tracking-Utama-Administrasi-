@@ -5,22 +5,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { hrefMenu } from "@/config/navigasi";
-import { LABEL_MENU, LABEL_ROLE, menuDiizinkan } from "@/lib/alur/akses";
+import { LABEL_MENU, LABEL_ROLE } from "@/lib/alur/akses";
 import type { KunciMenu, Role } from "@/lib/alur/tipe";
-import { useDataAruna } from "./penyedia-data";
-
-/**
- * Lapis kedua di peramban, untuk pratinjau role di mode pengembangan: isi
- * halaman hanya tampil bila pengguna yang sedang dipakai boleh membuka `menu`.
- * Pengecekan yang sebenarnya dilakukan di server (`HalamanAplikasi`), yang
- * tidak merender isi halaman sama sekali bila akun login tidak berhak.
- */
-export function WajibAkses({ menu, children }: { menu: KunciMenu; children: React.ReactNode }) {
-  const { pengguna, hakAksesMenu } = useDataAruna();
-  const diizinkan = menuDiizinkan(pengguna, hakAksesMenu);
-  if (diizinkan.includes(menu)) return children;
-  return <KartuAksesDitolak menu={menu} role={pengguna.role} pertama={diizinkan[0]} />;
-}
 
 /** Kartu "Akses ditolak", bukan error. Dipakai juga oleh penjaga halaman di server. */
 export function KartuAksesDitolak({

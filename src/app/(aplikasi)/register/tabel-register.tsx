@@ -113,8 +113,9 @@ export type TabelBerkas = ReactTable<typeof features, BerkasDenganInfo>;
 /**
  * Tabel berkas berhalaman. `data` sudah tersaring dan urut terbaru di atas;
  * pengurutan dan halaman berlaku untuk semua berkas, bukan hanya yang tampil.
- * Halaman kembali ke 1 bila data (pencarian, saringan) atau urutan berubah.
- * `data` harus stabil (useMemo), agar halaman tidak terus kembali ke 1.
+ * Halaman TIDAK kembali ke 1 saat data berubah, agar penyegaran berkala tidak
+ * memindahkan halaman. Pemanggil yang mengembalikan ke halaman 1 saat
+ * pencarian atau saringan berubah; urutan kolom di `TabelRegister`.
  */
 export function useTabelBerkas(data: BerkasDenganInfo[]): TabelBerkas {
   return useTable({
@@ -123,6 +124,7 @@ export function useTabelBerkas(data: BerkasDenganInfo[]): TabelBerkas {
     data,
     getRowId: (r) => r.berkas.id,
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+    autoResetPageIndex: false,
   });
 }
 
@@ -149,7 +151,10 @@ export function TabelRegister({ table }: { table: TabelBerkas }) {
                     <button
                       type="button"
                       className="font-medium whitespace-nowrap hover:underline"
-                      onClick={header.column.getToggleSortingHandler()}
+                      onClick={(e) => {
+                        header.column.getToggleSortingHandler()?.(e);
+                        table.setPageIndex(0);
+                      }}
                     >
                       <table.FlexRender header={header} />
                       {arah ? TANDA_URUT[arah] : null}

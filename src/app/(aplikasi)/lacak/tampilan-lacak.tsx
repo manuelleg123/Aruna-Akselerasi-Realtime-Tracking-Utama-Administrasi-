@@ -154,9 +154,11 @@ export function TampilanLacak() {
   // Pilihan "Lihat SPJ milik" berlaku untuk pengguna yang memilihnya saja.
   const [pilihan, setPilihan] = useState<{ oleh: string; nilai: string } | null>(null);
   const t = tampilanLacak(pengguna, data, pilihan?.oleh === pengguna.id ? pilihan.nilai : null);
-  // Id tetap disimpan setelah ditutup agar isi modal tidak hilang saat animasi tutup.
-  const [modal, setModal] = useState<{ id: string; terbuka: boolean } | null>(null);
-  const berkasModal = t.berkas.find((b) => b.id === modal?.id) ?? null;
+  // Berkas tetap disimpan setelah ditutup agar isi modal tidak hilang saat animasi tutup.
+  // Isi modal mengikuti data terbaru dari penyegaran berkala; bila berkasnya keluar dari
+  // daftar (mis. baru Selesai), modal tetap terbuka dengan data terakhir.
+  const [modal, setModal] = useState<{ berkas: Berkas; terbuka: boolean } | null>(null);
+  const berkasModal = t.berkas.find((b) => b.id === modal?.berkas.id) ?? modal?.berkas ?? null;
 
   return (
     <Wadah className="flex flex-col gap-4 py-6">
@@ -205,7 +207,7 @@ export function TampilanLacak() {
                   key={b.id}
                   berkas={b}
                   tampilkanNama={t.tampilkanNama}
-                  onBuka={() => setModal({ id: b.id, terbuka: true })}
+                  onBuka={() => setModal({ berkas: b, terbuka: true })}
                 />
               ))}
             </ul>

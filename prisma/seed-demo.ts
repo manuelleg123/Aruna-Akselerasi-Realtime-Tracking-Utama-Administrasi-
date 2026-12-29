@@ -6,7 +6,6 @@
  *   di file demo harus sudah ada di database.
  * - Berkas yang nomornya sudah ada dilewati, jadi aman dijalankan berulang.
  * - `penomoran_berkas` disetel ke nomor terakhir yang ada di tabel berkas.
- * - Juga mengisi ulang tabel `contoh` untuk halaman /uji (dihapus di Tahap 6).
  * - Hapus lagi dengan `npm run db:hapus:demo`.
  */
 import "dotenv/config";
@@ -17,33 +16,6 @@ import { petakanBerkasDemo } from "./seed/demo";
 import { setelPenomoran } from "./seed/penomoran";
 
 const FILE_DEMO = path.join(process.cwd(), "prisma", "seed-data", "berkas_demo.json");
-
-const NAMA_CONTOH = [
-  "Perjalanan dinas Teminabuan",
-  "Pendataan Kokoda",
-  "Supervisi Inanwatan",
-  "Monitoring Seremuk",
-  "Pelatihan petugas Moswaren",
-  "Rapat koordinasi Sorong",
-  "Pendataan Wayer",
-  "Supervisi Saifi",
-  "Monitoring Konda",
-  "Pendataan Kais",
-];
-
-async function seedContoh() {
-  const sekarang = new Date();
-  await prisma.contoh.deleteMany();
-  await prisma.contoh.createMany({
-    data: NAMA_CONTOH.map((nama, i) => ({
-      nama,
-      tanggal: new Date(
-        Date.UTC(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate() - i * 3),
-      ),
-    })),
-  });
-  console.log(`- ${NAMA_CONTOH.length} baris tabel contoh (halaman /uji) dibuat ulang.`);
-}
 
 async function main() {
   if (process.env.NODE_ENV === "production") {
@@ -108,7 +80,6 @@ async function main() {
   );
 
   console.log(`- ${dibuat} berkas demo dibuat, ${sudahAda.size} sudah ada dan dilewati.`);
-  await seedContoh();
   console.log("Seed demo selesai.");
 }
 

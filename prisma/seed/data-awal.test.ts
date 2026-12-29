@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GalatDataAwal, uraiDataAwal, type FileDataAwal } from "./data-awal";
+import { GalatDataAwal, periksaHasilSeed, uraiDataAwal, type FileDataAwal } from "./data-awal";
 
 // Nama rekaan. Data pegawai asli tidak boleh masuk Git.
 const JUDUL_PEGAWAI = "nama,username,email,jabatan,tim,role,penunjukan,admin,aktif";
@@ -160,5 +160,53 @@ describe("uraiDataAwal", () => {
     expect(galat(berkas({ "tim.csv": "nama,aktif\nSosial,ya\nUmum,true\n" }))).toContainEqual(
       expect.stringContaining('aktif harus true atau false, bukan "ya"'),
     );
+  });
+});
+
+describe("periksaHasilSeed (isi tabel pegawai sebelum seed di-commit)", () => {
+  const p = (nama: string, ubah: Partial<{ role: "pelaksana" | "kepala"; admin: boolean; aktif: boolean }> = {}) => ({
+    nama,
+    role: "pelaksana" as const,
+    admin: false,
+    aktif: true,
+    ...ubah,
+  });
+
+  it("aman: dua Administrator dan satu Pimpinan aktif", () => {
+    expect(
+      periksaHasilSeed([p("Andi", { admin: true }), p("Bunga", { admin: true }), p("Dodi", { role: "kepala" })]),
+    ).toEqual([]);
+  });
+
+  it("ditolak: Administrator ketiga dari gabungan CSV dan Panel Admin", () => {
+    const galat = periksaHasilSeed([
+      p("Andi", { admin: true }),
+      p("Bunga", { admin: true }),
+      p("Eka", { admin: true }),
+    ]);
+    expect(galat).toEqual([expect.stringMatching(/3 Administrator \(Andi, Bunga, Eka\), paling banyak 2/)]);
+  });
+
+  it("ditolak: dua Pimpinan aktif", () => {
+    const galat = periksaHasilSeed([p("Andi", { admin: true }), p("Dodi", { role: "kepala" }), p("Rudi", { role: "kepala" })]);
+    expect(galat).toEqual([expect.stringMatching(/2 Pimpinan aktif \(Dodi, Rudi\)/)]);
+  });
+
+  it("ditolak: tidak ada Administrator aktif", () => {
+    expect(periksaHasilSeed([p("Andi", { admin: true, aktif: false })])).toEqual([
+      "tidak ada Administrator aktif.",
+    ]);
+  });
+
+  it("pegawai nonaktif tidak dihitung", () => {
+    expect(
+      periksaHasilSeed([
+        p("Andi", { admin: true }),
+        p("Bunga", { admin: true }),
+        p("Lama", { admin: true, aktif: false }),
+        p("Dodi", { role: "kepala" }),
+        p("Kepala Lama", { role: "kepala", aktif: false }),
+      ]),
+    ).toEqual([]);
   });
 });

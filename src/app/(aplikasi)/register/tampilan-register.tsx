@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,7 +28,6 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
   const [kegiatan, setKegiatan] = useState("");
   const [hanyaTerlambat, setHanyaTerlambat] = useState(false);
 
-  // Stabil antar-render: data baru di setiap render membuat tabel terus kembali ke halaman 1.
   const daftar = useMemo(
     () =>
       ambilDaftarBerkas(
@@ -41,6 +40,22 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
   );
   // Satu tabel untuk tabel desktop dan kartu ponsel, jadi halamannya selalu sama.
   const table = useTabelBerkas(daftar);
+
+  /** Mengubah saringan selalu kembali ke halaman 1; penyegaran berkala tidak. */
+  function saring<T>(ubah: (nilai: T) => void) {
+    return (nilai: T) => {
+      ubah(nilai);
+      table.setPageIndex(0);
+    };
+  }
+
+  // Bila penyegaran membuat jumlah halaman berkurang, pindah ke halaman terakhir yang ada.
+  const indeks = table.state.pagination.pageIndex;
+  const terakhir = Math.max(table.getPageCount() - 1, 0);
+  useEffect(() => {
+    if (indeks > terakhir) table.setPageIndex(terakhir);
+  }, [indeks, terakhir, table]);
+
   const halamanIni = table.getRowModel().rows.map((r) => r.original);
 
   return (
@@ -62,7 +77,7 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
           <Input
             type="search"
             value={cari}
-            onChange={(e) => setCari(e.target.value)}
+            onChange={(e) => saring(setCari)(e.target.value)}
             placeholder="Cari nama, nomor berkas, surat tugas, distrik"
             aria-label="Cari berkas"
             className="pl-8"
@@ -70,7 +85,7 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
         </div>
         <NativeSelect
           value={status}
-          onChange={(e) => setStatus(e.target.value as KodeStatus | "")}
+          onChange={(e) => saring(setStatus)(e.target.value as KodeStatus | "")}
           aria-label="Filter status"
         >
           <NativeSelectOption value="">Semua status</NativeSelectOption>
@@ -82,7 +97,7 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
         </NativeSelect>
         <NativeSelect
           value={kegiatan}
-          onChange={(e) => setKegiatan(e.target.value)}
+          onChange={(e) => saring(setKegiatan)(e.target.value)}
           aria-label="Filter kegiatan"
         >
           <NativeSelectOption value="">Semua kegiatan</NativeSelectOption>
@@ -95,12 +110,12 @@ export function TampilanRegister({ sekarang }: { sekarang: string }) {
         <Label className="flex items-center gap-2 font-normal">
           <Checkbox
             checked={hanyaTerlambat}
-            onCheckedChange={(v) => setHanyaTerlambat(v === true)}
+            onCheckedChange={(v) => saring(setHanyaTerlambat)(v === true)}
           />
           Hanya yang melewati batas
         </Label>
         <Label className="flex items-center gap-2 font-normal">
-          <Checkbox checked={perhatian} onCheckedChange={(v) => setPerhatian(v === true)} />
+          <Checkbox checked={perhatian} onCheckedChange={(v) => saring(setPerhatian)(v === true)} />
           Perlu perhatian
         </Label>
       </div>

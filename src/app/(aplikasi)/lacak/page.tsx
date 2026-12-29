@@ -1,5 +1,6 @@
 import { DataHalamanAruna } from "@/components/aplikasi/penyedia-data";
 import { HalamanAplikasi } from "@/components/aplikasi/halaman-aplikasi";
+import { PenyegaranBerkala } from "@/components/aplikasi/penyegaran-berkala";
 import { ambilDataLacak } from "@/lib/data/basis-data";
 import { TampilanLacak } from "./tampilan-lacak";
 
@@ -16,6 +17,7 @@ async function IsiLacak() {
   return (
     <DataHalamanAruna data={await ambilDataLacak()}>
       <TampilanLacak />
+      <PenyegaranBerkala />
     </DataHalamanAruna>
   );
 }

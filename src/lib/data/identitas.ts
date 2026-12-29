@@ -45,22 +45,20 @@ export type Identitas =
 /**
  * Data sesi yang dikirim ke peramban untuk semua halaman aplikasi: pengguna
  * sendiri, hak akses (matriks lengkap hanya untuk Administrator), kalender
- * kerja, dan daftar pratinjau role (hanya di mode pengembangan).
+ * kerja.
  */
 export type IdentitasKlien = {
   pengguna: Pengguna;
   hakAkses: HakAkses;
   kalender: Kalender;
-  /** Pengguna yang bisa dipratinjau. Kosong di build produksi. */
-  pratinjau: Pengguna[];
 };
 
 /**
  * Hak akses yang dikirim ke peramban. Administrator (yang mengatur matriks di
  * Panel Admin) mendapat matriks lengkap; pengguna lain hanya baris role-nya.
  */
-export function hakAksesUntukKlien(pengguna: Pengguna, hakAkses: HakAkses, lengkap = false): HakAkses {
-  if (pengguna.admin || lengkap) return hakAkses;
+export function hakAksesUntukKlien(pengguna: Pengguna, hakAkses: HakAkses): HakAkses {
+  if (pengguna.admin) return hakAkses;
   return Object.fromEntries(
     ROLE.map((r) => [r, r === pengguna.role ? hakAkses[r] : []]),
   ) as HakAkses;

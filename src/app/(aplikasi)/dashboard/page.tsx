@@ -1,5 +1,6 @@
 import { DataHalamanAruna } from "@/components/aplikasi/penyedia-data";
 import { HalamanAplikasi } from "@/components/aplikasi/halaman-aplikasi";
+import { PenyegaranBerkala } from "@/components/aplikasi/penyegaran-berkala";
 import { ambilDataDashboardDb, ambilKalender } from "@/lib/data/basis-data";
 import { TampilanDashboard } from "./tampilan-dashboard";
 
@@ -17,6 +18,7 @@ async function IsiDashboard({ sekarang }: { sekarang: string }) {
   return (
     <DataHalamanAruna data={{}}>
       <TampilanDashboard sekarang={sekarang} {...hasil} batasPemasukan={kalender.batas.pemasukan} />
+      <PenyegaranBerkala />
     </DataHalamanAruna>
   );
 }

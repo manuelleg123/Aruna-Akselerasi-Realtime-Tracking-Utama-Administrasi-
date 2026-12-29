@@ -227,44 +227,17 @@ export async function ambilDataAdmin(): Promise<{ data: DataHalaman; akun: InfoA
 }
 
 /**
- * Data sesi untuk layout aplikasi (sidebar, pratinjau, hitungan hari kerja di
+ * Data sesi untuk layout aplikasi (sidebar, hitungan hari kerja di
  * peramban). `null` bila akun belum boleh memakai aplikasi; halamannya sendiri
  * yang mengarahkan.
  */
 export async function ambilIdentitasKlien(): Promise<IdentitasKlien | null> {
   const identitas = await ambilIdentitas();
   if (identitas.status !== "aktif" || identitas.wajibGantiSandi) return null;
-  const pengembangan = process.env.NODE_ENV !== "production";
-  const [hakAkses, kalender, pratinjau] = await Promise.all([
-    ambilHakAkses(),
-    ambilKalender(),
-    pengembangan ? ambilPenggunaPratinjau() : Promise.resolve([]),
-  ]);
+  const [hakAkses, kalender] = await Promise.all([ambilHakAkses(), ambilKalender()]);
   return {
     pengguna: identitas.pengguna,
-    // Pratinjau role (mode pengembangan) butuh matriks lengkap untuk role lain.
-    hakAkses: hakAksesUntukKlien(identitas.pengguna, hakAkses, pengembangan),
+    hakAkses: hakAksesUntukKlien(identitas.pengguna, hakAkses),
     kalender,
-    pratinjau,
   };
-}
-
-/** Pegawai aktif berakun, untuk pilihan pratinjau role. Hanya mode pengembangan. */
-async function ambilPenggunaPratinjau() {
-  const baris = await prisma.pegawai.findMany({
-    where: { aktif: true, userId: { not: null } },
-    select: {
-      id: true,
-      nama: true,
-      jabatan: true,
-      role: true,
-      admin: true,
-      aktif: true,
-      wajibGantiSandi: true,
-      tim: { select: { nama: true } },
-      penunjukan: { select: { jabatan: true } },
-    },
-    orderBy: { id: "asc" },
-  });
-  return baris.map(kePengguna);
 }

@@ -12,6 +12,9 @@
  * - `npm run db:seed:timpa` (`prisma db seed -- --timpa`) menyamakan isi tabel dengan CSV: baris yang
  *   ada ditimpa, hak akses menu dan penunjukan pejabat mengikuti CSV persis.
  *   Pegawai yang tidak ada di CSV tetap tidak disentuh.
+ * - Kedua mode menulis dalam satu transaksi. Bila hasil akhirnya melanggar
+ *   batas (dua Administrator, satu Pimpinan aktif, minimal satu
+ *   Administrator), seluruh transaksi dibatalkan dan akun tidak dibuat.
  * - Akun hanya dibuat bila belum ada. Kata sandi akun yang sudah ada tidak
  *   pernah diubah. Akun baru memakai SEED_KATA_SANDI_AWAL dari .env dan wajib
  *   mengganti kata sandi saat pertama masuk.
@@ -20,13 +23,46 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { auth } from "@/lib/auth";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { FILE_DATA_AWAL, uraiDataAwal, type DataAwal, type FileDataAwal } from "./seed/data-awal";
+import {
+  FILE_DATA_AWAL,
+  periksaHasilSeed,
+  uraiDataAwal,
+  type DataAwal,
+  type FileDataAwal,
+} from "./seed/data-awal";
 import { keTanggalDb } from "./seed/demo";
 
 const FOLDER_DATA = path.join(process.cwd(), "prisma", "seed-data");
 /** Sama dengan batas bawaan Better Auth (minPasswordLength, maxPasswordLength). */
 const PANJANG_SANDI = { min: 8, maks: 128 };
+
+type Tx = Prisma.TransactionClient;
+
+/** Opsi transaksi seed: sama dengan Panel Admin, agar baris terkunci terbaca segar. */
+const OPSI_TRANSAKSI = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 60_000 };
+
+/**
+ * Mengunci semua baris pegawai, sama seperti Panel Admin
+ * (src/lib/data/aksi-admin-server.ts), agar seed dan admin yang menyimpan
+ * bersamaan tidak saling menimpa.
+ */
+async function kunciPegawai(tx: Tx) {
+  await tx.$queryRaw`SELECT id FROM pegawai ORDER BY id FOR UPDATE`;
+}
+
+/** Dipanggil di akhir transaksi: melempar galat (membatalkan semua) bila batas dilanggar. */
+async function periksaBatas(tx: Tx) {
+  const pegawai = await tx.pegawai.findMany({ select: { nama: true, role: true, admin: true, aktif: true } });
+  const galat = periksaHasilSeed(pegawai);
+  if (galat.length > 0) {
+    throw new Error(
+      `Seed dibatalkan, tidak ada data yang diubah. Hasil akhirnya ${galat.join(" ")}\n` +
+        "Sesuaikan prisma/seed-data/pegawai.csv atau lepas penunjukannya dulu di Panel Admin.",
+    );
+  }
+}
 
 function bacaDataAwal(): DataAwal {
   const teks = {} as Record<FileDataAwal, string>;
@@ -62,6 +98,7 @@ function kataSandiAwal(): string {
 async function tambahDataAwal(data: DataAwal) {
   const hitung = await prisma.$transaction(
     async (tx) => {
+      await kunciPegawai(tx);
       const ref = {
         tim: (await tx.tim.createMany({ data: data.tim, skipDuplicates: true })).count,
         kegiatan: (await tx.kegiatan.createMany({ data: data.kegiatan, skipDuplicates: true })).count,
@@ -103,9 +140,10 @@ async function tambahDataAwal(data: DataAwal) {
         await tx.penunjukanPejabat.create({ data: { jabatan: p.penunjukan!, pegawaiId: id } });
         tunjuk++;
       }
+      await periksaBatas(tx);
       return { ...ref, libur: libur.count, batas: batas.count, hak, pegawai: baru.length, tunjuk };
     },
-    { timeout: 60_000 },
+    OPSI_TRANSAKSI,
   );
 
   console.log(
@@ -121,6 +159,7 @@ async function tambahDataAwal(data: DataAwal) {
 async function timpaDataAwal(data: DataAwal) {
   await prisma.$transaction(
     async (tx) => {
+      await kunciPegawai(tx);
       for (const [nama, daftar] of [
         ["tim", data.tim],
         ["kegiatan", data.kegiatan],
@@ -193,8 +232,9 @@ async function timpaDataAwal(data: DataAwal) {
           create: { jabatan, pegawaiId: id },
         });
       }
+      await periksaBatas(tx);
     },
-    { timeout: 60_000 },
+    OPSI_TRANSAKSI,
   );
 
   console.log(

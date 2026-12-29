@@ -16,6 +16,8 @@
     "db:seed:timpa": "prisma db seed -- --timpa",
     "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:hapus:demo": "tsx prisma/hapus-demo.ts",
+    "db:backup": "tsx scripts/backup-db.ts",
+    "db:pulihkan": "tsx scripts/pulihkan-db.ts",
     "pengingat": "tsx scripts/pengingat.ts"
   },
   "dependencies": {

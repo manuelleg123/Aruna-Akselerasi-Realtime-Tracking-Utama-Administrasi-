@@ -10,10 +10,8 @@ import {
 } from "@/components/ui/card";
 
 const TAUTAN = [
-  { href: "/login", label: "Login", keterangan: "Masuk dengan username dan kata sandi." },
-  { href: "/dashboard", label: "Dashboard", keterangan: "Halaman terlindungi, wajib login." },
-  { href: "/admin", label: "Admin", keterangan: "Contoh halaman khusus peran admin." },
-  { href: "/uji", label: "Halaman uji", keterangan: "Bukti setiap dependency bekerja." },
+  { href: "/login", label: "Login", keterangan: "Masuk dengan username BPS dan kata sandi." },
+  { href: "/dashboard", label: "Buka aplikasi", keterangan: "Lanjutkan bila sudah masuk." },
 ];
 
 export default function Beranda() {
@@ -24,7 +22,8 @@ export default function Beranda() {
           <CardTitle className="text-xl">Selamat datang</CardTitle>
           <CardDescription>
             Akselerasi Realtime dan Tracking Utama Administrasi, BPS Kabupaten
-            Sorong Selatan. Tahap fondasi: uji konfigurasi dependency.
+            Sorong Selatan. Pemantauan berkas SPJ dari serah terima sampai
+            pembayaran.
           </CardDescription>
         </CardHeader>
         <CardContent>
