@@ -27,7 +27,8 @@ import { ambilHakAkses, ambilIdentitas } from "@/lib/sesi";
 /** Data halaman yang dikirim ke peramban: bagian dari `DataAruna`. */
 export type DataHalaman = Partial<Omit<DataAruna, "hakAkses">>;
 
-const INCLUDE_BERKAS = {
+/** Relasi yang dibutuhkan pemeta `keBerkas`. */
+export const INCLUDE_BERKAS = {
   pelaksana: { select: { nama: true } },
   penerima: { select: { nama: true } },
   tim: { select: { nama: true } },

@@ -41,7 +41,7 @@ export type PanelAksi = {
   ubahPemeriksaan: boolean;
   /** Boleh menulis catatan pengembalian PPSPM (PPSPM, status Penerbitan SPM). */
   catatanPPSPM: boolean;
-  /** Boleh menyimpan catatan pengendalian. */
+  /** Boleh menyimpan catatan pengendalian (Kasubbag Umum dan Kepala BPS, keputusan desain nomor 11). */
   catatanPengendalian: boolean;
 };
 
@@ -91,7 +91,7 @@ export function panelAksi(pengguna: Pengguna, berkas: Berkas): PanelAksi {
     ubahKelengkapan: admin && status === "diperiksa",
     ubahPemeriksaan: ppk && status === "diperiksa_ppk",
     catatanPPSPM: ppspm && status === "penerbitan_spm",
-    catatanPengendalian: pengguna.role === "kasubbag",
+    catatanPengendalian: pengguna.role === "kasubbag" || pengguna.role === "kepala",
   };
   const lihat = { ...panel, keterangan: KETERANGAN[status] };
 

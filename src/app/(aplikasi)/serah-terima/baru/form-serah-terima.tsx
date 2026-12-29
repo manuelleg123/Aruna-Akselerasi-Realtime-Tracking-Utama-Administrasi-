@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { useAksiBerkas } from "@/components/aplikasi/aksi-berkas";
 import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -17,7 +18,8 @@ type NamaIsian = keyof InputSerahTerima;
 
 export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   const router = useRouter();
-  const { data, pengguna, kirim, kalender } = useDataAruna();
+  const { data, pengguna, kalender } = useDataAruna();
+  const { jalankan } = useAksiBerkas();
   const pelaksana = daftarPelaksana(data);
   const hariIni = tanggalWIT(sekarang);
 
@@ -35,9 +37,10 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
   });
   const [mulai, selesai] = useWatch({ control: form.control, name: ["mulai", "selesai"] });
 
-  // Setelah disimpan langsung ke detail berkas, agar kelengkapan bisa segera diperiksa.
-  const simpan = form.handleSubmit((input) => {
-    const h = kirim({ jenis: "serahTerima", input });
+  // Disimpan di server (nomor berkas, penerima, dan waktu ditentukan server), lalu
+  // langsung ke detail berkas agar kelengkapan bisa segera diperiksa.
+  const simpan = form.handleSubmit(async (input) => {
+    const h = await jalankan({ jenis: "serahTerima", input });
     if (h.ok && h.idBerkas) router.push(`/berkas/${h.idBerkas}`);
   });
   const tanggalSah = /^\d{4}-\d{2}-\d{2}$/.test(selesai ?? "");
@@ -132,8 +135,8 @@ export function FormSerahTerima({ sekarang }: { sekarang: string }) {
       </p>
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" className="self-start">
-          Simpan serah terima
+        <Button type="submit" className="self-start" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? "Menyimpan..." : "Simpan serah terima"}
         </Button>
         <p className="text-sm text-muted-foreground">
           Berkas tercatat berstatus Diterima. Setelah disimpan, detail berkas terbuka untuk

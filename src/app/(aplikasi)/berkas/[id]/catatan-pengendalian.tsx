@@ -1,21 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { useDataAruna } from "@/components/aplikasi/penyedia-data";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import type { HasilAksiBerkas } from "@/lib/data/aksi-server";
+import type { AksiBerkas } from "@/lib/validasi/aksi-berkas";
 
-/** Catatan pengendalian, hanya untuk Kasubbag Umum. Status berkas tidak berubah. */
-export function CatatanPengendalian({ idBerkas }: { idBerkas: string }) {
-  const { kirim } = useDataAruna();
+/**
+ * Catatan pengendalian, untuk Kasubbag Umum dan Kepala BPS (keputusan desain
+ * nomor 11). Status berkas tidak berubah.
+ */
+export function CatatanPengendalian({
+  idBerkas,
+  jalankan,
+  sedang,
+}: {
+  idBerkas: string;
+  jalankan: (aksi: AksiBerkas, opsi?: { kunci?: string }) => Promise<HasilAksiBerkas>;
+  sedang: boolean;
+}) {
   const [teks, setTeks] = useState("");
 
   return (
     <form
       className="flex flex-col gap-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (kirim({ jenis: "catatan", id: idBerkas, teks }).ok) setTeks("");
+        const hasil = await jalankan({ jenis: "catatan", id: idBerkas, teks }, { kunci: "catatan" });
+        if (hasil.ok) setTeks("");
       }}
     >
       <Textarea
@@ -25,8 +37,8 @@ export function CatatanPengendalian({ idBerkas }: { idBerkas: string }) {
         aria-label="Catatan pengendalian"
         placeholder="Arahan atau tindak lanjut untuk berkas ini"
       />
-      <Button type="submit" variant="secondary" className="self-start">
-        Simpan catatan
+      <Button type="submit" variant="secondary" className="self-start" disabled={sedang || !teks.trim()}>
+        {sedang ? "Menyimpan..." : "Simpan catatan"}
       </Button>
     </form>
   );

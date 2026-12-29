@@ -35,6 +35,8 @@ import type {
   RoleDiatur,
   Tim,
 } from "@/lib/alur/tipe";
+import { tanggalWIT } from "@/lib/alur/waktu";
+import { formatNomorBerkas } from "@/lib/nomor-berkas";
 import { skemaPengguna, type InputPengguna } from "@/lib/validasi/pengguna";
 import { skemaSerahTerima, type InputSerahTerima } from "@/lib/validasi/serah-terima";
 
@@ -119,7 +121,8 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       const cek = skemaSerahTerima.safeParse(aksi.input);
       if (!cek.success) return gagal(cek.error.issues[0]?.message ?? "Data belum lengkap.");
       const input = cek.data;
-      const id = `SPJ-26-${String(data.urutBerkas).padStart(3, "0")}`;
+      // Tahun menurut WIT; urutan dari penomoran_berkas (diambil server di transaksi yang sama).
+      const id = formatNomorBerkas(Number(tanggalWIT(waktu).slice(0, 4)), data.urutBerkas);
       const tim = daftarPelaksana(data).find((p) => p.nama === input.pelaksana)?.tim ?? "Umum";
       const penyerah = input.penyerah || input.pelaksana;
       const berkas: Berkas = {
@@ -293,7 +296,7 @@ export function jalankanAksi(data: DataAruna, aksi: Aksi, konteks: KonteksAksi):
       const berkas = data.berkas.find((b) => b.id === aksi.id);
       if (!berkas) return gagal("Berkas tidak ditemukan.");
       if (!panelAksi(oleh, berkas).catatanPengendalian) {
-        return gagal("Catatan pengendalian hanya untuk Kasubbag Umum.");
+        return gagal("Catatan pengendalian hanya untuk Kasubbag Umum dan Kepala BPS.");
       }
       const teks = aksi.teks.trim();
       if (!teks) return gagal("Tulis catatan terlebih dahulu.");

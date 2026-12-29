@@ -227,14 +227,14 @@ describe("tombol yang tampil", () => {
     expect(p.keterangan).toBe("Menunggu diterima oleh PPSPM.");
   });
 
-  it("Pimpinan, PJ, pelaksana, dan admin ber-role pelaksana hanya melihat", () => {
+  it("Pimpinan, PJ, pelaksana, dan admin ber-role pelaksana hanya melihat; Pimpinan boleh menulis catatan pengendalian", () => {
     for (const id of ["cynthia", "cahyani", "adi", "ailsa"]) {
       for (const s of KODE_STATUS) {
         const p = panelAksi(pengguna(id), berkasDengan(s, HARI.sen7, "ppk"));
         expect(p.tombol).toEqual([]);
-        expect(
-          p.ubahKelengkapan || p.ubahPemeriksaan || p.catatanPPSPM || p.catatanPengendalian,
-        ).toBe(false);
+        expect(p.ubahKelengkapan || p.ubahPemeriksaan || p.catatanPPSPM).toBe(false);
+        // Keputusan desain nomor 11: Kepala BPS dan Kasubbag menulis catatan pengendalian.
+        expect(p.catatanPengendalian).toBe(id === "cynthia");
       }
     }
   });

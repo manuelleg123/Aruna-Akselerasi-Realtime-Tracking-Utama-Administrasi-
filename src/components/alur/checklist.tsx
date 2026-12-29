@@ -39,6 +39,7 @@ function ButirChecklist<N extends string>({
   pilihan,
   jenisNilai,
   bisaUbah,
+  menunggu = false,
   onPilih,
   children,
 }: {
@@ -47,6 +48,8 @@ function ButirChecklist<N extends string>({
   pilihan: Record<N, string>;
   jenisNilai: (n: N) => Jenis;
   bisaUbah: boolean;
+  /** Ada aksi yang sedang diproses server: pilihan dikunci sementara. */
+  menunggu?: boolean;
   onPilih?: (n: N) => void;
   children?: React.ReactNode;
 }) {
@@ -59,6 +62,7 @@ function ButirChecklist<N extends string>({
             aria-label={label}
             value={nilai ? [nilai] : []}
             onValueChange={(v) => v[0] && onPilih?.(v[0] as N)}
+            disabled={menunggu}
             variant="outline"
             size="sm"
             spacing={1}
@@ -91,10 +95,12 @@ const jenisPemeriksaan = (n: NilaiPemeriksaan): Jenis =>
 export function ChecklistKelengkapan({
   nilai,
   bisaUbah = false,
+  menunggu = false,
   onPilih,
 }: {
   nilai: Kelengkapan;
   bisaUbah?: boolean;
+  menunggu?: boolean;
   onPilih?: (kode: KodeKelengkapan, n: NilaiKelengkapan) => void;
 }) {
   return (
@@ -107,6 +113,7 @@ export function ChecklistKelengkapan({
           pilihan={LABEL_KELENGKAPAN}
           jenisNilai={jenisKelengkapan}
           bisaUbah={bisaUbah}
+          menunggu={menunggu}
           onPilih={(n) => onPilih?.(b.kode, n)}
         />
       ))}
@@ -118,13 +125,19 @@ export function ChecklistKelengkapan({
 export function ChecklistPemeriksaan({
   nilai,
   bisaUbah = false,
+  menunggu = false,
   onPilih,
   onCatatan,
+  onCatatanSelesai,
 }: {
   nilai: Pemeriksaan;
   bisaUbah?: boolean;
+  menunggu?: boolean;
   onPilih?: (kode: KodePemeriksaan, n: NilaiPemeriksaan) => void;
+  /** Setiap ketikan (hanya mengubah draf, belum disimpan). */
   onCatatan?: (kode: KodePemeriksaan, catatan: string) => void;
+  /** Isian catatan ditinggalkan: simpan sekarang. */
+  onCatatanSelesai?: (kode: KodePemeriksaan) => void;
 }) {
   return (
     <ul>
@@ -139,6 +152,7 @@ export function ChecklistPemeriksaan({
             pilihan={LABEL_PEMERIKSAAN}
             jenisNilai={jenisPemeriksaan}
             bisaUbah={bisaUbah}
+            menunggu={menunggu}
             onPilih={(n) => onPilih?.(b.kode, n)}
           >
             {perbaikan && bisaUbah && (
@@ -148,6 +162,7 @@ export function ChecklistPemeriksaan({
                 placeholder="Catatan untuk pelaksana"
                 value={butir.catatan ?? ""}
                 onChange={(e) => onCatatan?.(b.kode, e.target.value)}
+                onBlur={() => onCatatanSelesai?.(b.kode)}
               />
             )}
             {perbaikan && !bisaUbah && butir.catatan && (

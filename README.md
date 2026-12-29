@@ -2,7 +2,7 @@
 
 Akselerasi Realtime dan Tracking Utama Administrasi: aplikasi BPS Kabupaten Sorong Selatan untuk melacak serah terima dan pemeriksaan SPJ perjalanan dinas.
 
-Repositori ini sedang **memindahkan data ke database** (issue backend di `docs/backend/issue.md`). Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah membaca data dari MySQL/MariaDB; tombol yang mengubah data masih menyimpan perubahan di memori peramban sampai Tahap 4. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
+Repositori ini sedang **memindahkan data ke database** (issue backend di `docs/backend/issue.md`). Seluruh layar ARUNA (Dashboard, Daftar Pengajuan Berkas, detail berkas, Serah Terima, Lacak SPJ, Panel Admin) sudah membaca dan menyimpan data berkas di MySQL/MariaDB; perubahan di Panel Admin masih tersimpan di memori peramban sampai Tahap 5. Tema dan tata letak memakai adaptasi template VisActor (lihat [Kredit](#kredit)). Referensi proses bisnis: alur dengan PPSPM (issue #11), menggantikan alur prototype ARUNA v2 (issue #5).
 
 ## Stack
 
@@ -110,6 +110,7 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 | Proses Pembayaran | Bendahara | Nyatakan selesai (Bendahara) |
 | Selesai | Selesai | |
 
+- Catatan pengendalian (tanpa mengubah status) boleh ditulis Kasubbag Umum dan Kepala BPS (keputusan desain nomor 11 issue backend).
 - Berkas bisa dikembalikan dari tiga tahap: pemeriksaan kelengkapan, PPK, dan PPSPM. Bendahara tidak mengembalikan berkas. Serah ulang selalu mulai lagi dari pemeriksaan kelengkapan, lalu PPK, lalu PPSPM.
 - Saat serah ulang diterima, butir kelengkapan "Tidak ada" dan butir PPK "Perlu perbaikan" dikosongkan; catatan PPK lama tampil sebagai "Catatan sebelumnya", dan catatan PPSPM terakhir tampil di atas checklist PPK.
 - Batas per tahap dibaca dari tabel `batas_waktu` (bawaan di `BATAS_WAKTU_BAWAAN`, `src/lib/alur/kalender.ts`): Tim Administrasi 2, PPK 5, PPSPM 2, Bendahara 5, pelaksana (perbaikan) 3 hari kerja, dihitung sejak berkas masuk tahap itu. Melebihi batas masuk "Perlu perhatian". Batas pemasukan (5 hari kerja setelah surat tugas berakhir) dan hari libur juga dari tabel; mengubahnya ikut mengubah angka lama karena keterlambatan dan KPI dihitung saat dibaca.
@@ -187,7 +188,8 @@ src/
                      waktu, batas dan lama per tahap (tahap.ts), aksi yang boleh, hak akses, KPI, lacak
   lib/data/          lapisan data: basis-data.ts (baca dari database, dibatasi menurut akun), pemeta.ts
                      (baris database ke Berkas dan Kalender), kueri.ts (hitungan murni atas data yang
-                     sudah dimuat), aksi.ts (ubah, masih di memori), dummy.ts (data contoh untuk test),
+                     sudah dimuat), aksi.ts (aturan perubahan, dipanggil server action), aksi-server.ts
+                     (server action berkas), beda-berkas.ts (perubahan yang disimpan), dummy.ts (data test),
                      identitas.ts (pemetaan pegawai ke Pengguna, keputusan akses)
   lib/validasi/      skema Zod bersama form dan aksi
   lib/format.ts      format angka, persen, tanggal, dan waktu WIT (id-ID)
@@ -198,7 +200,7 @@ src/
   app/(aplikasi)/uji/ halaman uji dependency
   app/ganti-sandi/   ganti kata sandi (di luar app shell)
   app/akun-ditolak/  pesan akun nonaktif (di luar app shell)
-  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data (identitas, data halaman, perubahan di memori),
+  components/aplikasi/ app shell (logo, menu, profil, Powered by VisActor, footer), penyedia data (identitas, data halaman, perubahan Panel Admin di memori), aksi-berkas.ts (pemanggil server action),
                      pratinjau role, penjaga akses
   components/alur/   komponen bersama: lencana status, checklist, linimasa, indikator langkah
   components/blok/   blok dashboard: metrik, daftar batang, grafik batang, setengah donat, progres, rentang tanggal
@@ -220,7 +222,11 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 - **Administrator adalah penunjukan, bukan role.** Seperti PPK, PPSPM, dan Bendahara, `Pengguna.admin` ditandai lewat Penunjukan Pejabat (paling banyak 2 orang, `BATAS_ADMIN`). Pegawai yang ditunjuk tetap memakai role dan timnya, tetap pelaksana, dan mendapat menu Administrator di atas menu role asalnya (`menuDiizinkan` di `src/lib/alur/akses.ts`). Admin tidak bisa melepas dirinya sendiri.
 - **Tema.** Semua warna lewat token di `src/app/globals.css` (termasuk `--sidebar*`, `--chart-1` sampai `--chart-5`, dan `--success`), jangan memakai kelas warna langsung seperti `slate-*`. Grafik Recharts memakai `var(--chart-n)` dan tooltip `TooltipGrafik` agar ikut mode gelap.
 - **Lapisan data.** Setiap halaman membaca dari database di server lewat `src/lib/data/basis-data.ts` dan hanya mengirim data yang boleh dilihat: Dashboard hanya hasil ringkasan yang dihitung di server; Daftar Pengajuan Berkas dan detail semua berkas; Lacak SPJ dibatasi menurut akun (pelaksana miliknya, PJ timnya, role lain dan Administrator semua); Serah Terima daftar pelaksana, kegiatan, dan tujuan yang aktif; Panel Admin pengguna dan matriks hak akses, hanya untuk Administrator. Setiap fungsi baca memeriksa sendiri identitas dan hak menu. Saringan dan penomoran halaman Daftar Pengajuan Berkas tetap di peramban (`src/lib/data/kueri.ts`).
-- **Perubahan masih di memori sampai Tahap 4.** `PenyediaDataAruna` (layout) menyimpan perubahan dari `jalankanAksi` di atas data halaman dari server (`DataHalamanAruna`), sehingga perubahan bertahan saat berpindah halaman dan hilang saat dimuat ulang. Matriks hak akses lengkap hanya dikirim ke Administrator (dan di mode pengembangan, untuk pratinjau).
+- **Aksi berkas lewat server action** (`jalankanAksiBerkas` di `src/lib/data/aksi-server.ts`): serah terima, 12 tombol perpindahan status, isi checklist, dan catatan pengendalian. Setiap aksi memeriksa sesi, pegawai aktif, wajib ganti kata sandi, dan hak menu, memvalidasi masukan dengan Zod (`src/lib/validasi/aksi-berkas.ts`), lalu di dalam satu transaksi: mengunci baris berkas (`SELECT ... FOR UPDATE`), memuat ulang berkasnya, menjalankan `jalankanAksi`, dan menyimpan status, checklist, serta entri riwayat baru (`bedaBerkas`). Pelaku dan waktu selalu dari sesi dan jam server; kolom `oleh` atau `waktu` dari peramban dibuang, dan pratinjau role tidak berpengaruh. Penolakan membatalkan seluruh transaksi.
+- **Berkas yang sudah diubah orang lain.** Tombol perpindahan status mengirim versi berkas yang sedang dilihat (jumlah entri riwayat). Bila versinya sudah berubah, aksi ditolak dengan pesan dan halaman memuat data terbaru, sehingga dua orang yang menekan tombol yang sama hanya menghasilkan satu entri riwayat.
+- **Nomor berkas baru** `SPJ-YY-NNN` (`src/lib/nomor-berkas.ts`) memakai tahun menurut WIT dan `penomoran_berkas`, yang dinaikkan secara atomik di transaksi serah terima, jadi serah terima bersamaan mendapat nomor berbeda.
+- **Catatan PPK** disimpan sesudah berhenti mengetik (0,8 detik) atau saat isian ditinggalkan. Aksi di halaman detail dijalankan berurutan, dan catatan yang belum tersimpan diantrekan lebih dulu, jadi catatan tidak hilang walaupun tombol pengembalian langsung ditekan.
+- **Panel Admin masih di memori sampai Tahap 5.** `PenyediaDataAruna` (layout) menyimpan perubahan Panel Admin dari `jalankanAksi` di atas data dari server; perubahan itu hilang saat halaman dimuat ulang. Berkas tidak pernah disimpan di memori. Matriks hak akses lengkap hanya dikirim ke Administrator (dan di mode pengembangan, untuk pratinjau).
 - **Hari kerja dihitung dengan tanggal WIT** (`src/lib/alur/waktu.ts`) agar hasilnya sama di server dan peramban.
 - **Warna status per tahap**, bukan per status: Tim Administrasi `--status-diterima`, PPK `--status-diperiksa`, PPSPM `--status-ppspm`, Bendahara `--status-bayar`; Diserahkan ulang, Dikembalikan, dan Selesai punya token sendiri. Pemetaan kode ke token ada di `src/components/alur/lencana-status.tsx` (`warnaStatus`). `--status-lengkap` dipakai kartu persentase dan checklist.
 - **Blok "Lama proses per tahap"** (`lamaProsesPerTahap` di `src/lib/alur/tahap.ts`, komponen `dashboard/lama-proses-tahap.tsx`) sengaja terpisah karena masih dievaluasi Kasubbag Umum dan Kepala BPS.
@@ -228,7 +234,7 @@ public/favicon.ico   favicon cadangan (16, 32, 48) untuk peramban lama
 
 ## Belum dikerjakan
 
-Backend (lihat `docs/backend/issue.md`; Tahap 1 skema dan seed, Tahap 2 identitas dan hak akses, dan Tahap 3 membaca data sudah selesai): server action untuk semua aksi berkas, akun dari Panel Admin, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
+Backend (lihat `docs/backend/issue.md`; Tahap 1 sampai 4 sudah selesai: skema dan seed, identitas dan hak akses, membaca data, dan aksi berkas): Panel Admin dan akun, lalu menghapus pratinjau role, `/uji`, dan tabel `Contoh`. Sesudahnya: pengingat cron, menu "Perlu tindakan saya", dan identitas visual resmi BPS.
 
 ## Kredit
 

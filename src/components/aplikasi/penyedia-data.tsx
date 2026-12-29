@@ -3,7 +3,7 @@
 import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Kalender } from "@/lib/alur/kalender";
-import type { Berkas, DataAruna, HakAkses, Pengguna } from "@/lib/alur/tipe";
+import type { DataAruna, HakAkses, Pengguna } from "@/lib/alur/tipe";
 import { jalankanAksi, type Aksi, type HasilAksi } from "@/lib/data/aksi";
 import type { DataHalaman } from "@/lib/data/basis-data";
 import type { IdentitasKlien } from "@/lib/data/identitas";
@@ -27,19 +27,24 @@ type NilaiDataAruna = {
   /** Id pengguna yang dipratinjau, `null` = akun login. */
   idPratinjau: string | null;
   pilihPengguna: (id: string | null) => void;
-  /** Menjalankan aksi, memunculkan toast, dan mengembalikan hasilnya. */
-  kirim: (aksi: Aksi) => HasilAksi;
+  /**
+   * Aksi Panel Admin, masih di memori peramban sampai Tahap 5. Aksi berkas
+   * memakai `useAksiBerkas` (server action).
+   */
+  kirim: (aksi: AksiAdmin) => HasilAksi;
 };
 
+/** Aksi yang masih di memori: Panel Admin (pengguna, penunjukan, hak akses). */
+export type AksiAdmin = Exclude<
+  Aksi,
+  { jenis: "serahTerima" | "berkas" | "isiPemeriksaan" | "isiKelengkapan" | "catatan" }
+>;
+
 /**
- * Perubahan yang baru tersimpan di memori peramban (sampai Tahap 4): berkas
- * yang dibuat atau diubah, dan bagian data lain yang diubah. Data dari server
- * tetap dipakai untuk semua yang tidak diubah.
+ * Perubahan Panel Admin yang baru tersimpan di memori peramban (sampai
+ * Tahap 5). Berkas tidak pernah disimpan di sini: berkas selalu dari server.
  */
-type Perubahan = {
-  berkas: ReadonlyMap<string, Berkas>;
-  lain: Partial<Omit<DataAruna, "berkas">>;
-};
+type Perubahan = { lain: Partial<Omit<DataAruna, "berkas">> };
 
 type NilaiKonteks = {
   identitas: Promise<IdentitasKlien | null>;
@@ -52,12 +57,13 @@ type NilaiKonteks = {
 const KonteksData = createContext<NilaiKonteks | null>(null);
 const KonteksHalaman = createContext<DataHalaman | null>(null);
 
-const TANPA_PERUBAHAN: Perubahan = { berkas: new Map(), lain: {} };
+const TANPA_PERUBAHAN: Perubahan = { lain: {} };
 
 /**
  * Penyedia di layout aplikasi: identitas akun login (promise dari server,
- * dibaca di dalam <Suspense>), pilihan pratinjau, dan perubahan di memori.
- * Perubahan bertahan saat berpindah halaman dan hilang saat halaman dimuat ulang.
+ * dibaca di dalam <Suspense>), pilihan pratinjau, dan perubahan Panel Admin di
+ * memori. Perubahan itu bertahan saat berpindah halaman dan hilang saat halaman
+ * dimuat ulang.
  */
 export function PenyediaDataAruna({
   identitas,
@@ -117,26 +123,15 @@ export function usePenggunaTampilan(): { pengguna: Pengguna; hakAksesMenu: HakAk
   return { pengguna: dipratinjau ?? identitas.pengguna, hakAksesMenu };
 }
 
-/** Berkas dari server, ditimpa versi di memori, ditambah berkas baru dari memori. */
-function gabungBerkas(dariServer: readonly Berkas[], lokal: ReadonlyMap<string, Berkas>): Berkas[] {
-  const hasil = dariServer.map((b) => lokal.get(b.id) ?? b);
-  const ada = new Set(dariServer.map((b) => b.id));
-  for (const [id, b] of lokal) if (!ada.has(id)) hasil.push(b);
-  return hasil;
-}
-
-/** Perubahan baru: bagian `sesudah` yang berbeda dari `sebelum`. */
+/** Perubahan baru: bagian `sesudah` yang berbeda dari `sebelum`, selain berkas. */
 function catatPerubahan(lama: Perubahan, sebelum: DataAruna, sesudah: DataAruna): Perubahan {
-  const berkas = new Map(lama.berkas);
-  const awal = new Map(sebelum.berkas.map((b) => [b.id, b]));
-  for (const b of sesudah.berkas) if (awal.get(b.id) !== b) berkas.set(b.id, b);
   const lain = { ...lama.lain };
   for (const kunci of Object.keys(sesudah) as (keyof DataAruna)[]) {
     if (kunci !== "berkas" && sesudah[kunci] !== sebelum[kunci]) {
       Object.assign(lain, { [kunci]: sesudah[kunci] });
     }
   }
-  return { berkas, lain };
+  return { lain };
 }
 
 /** Data dan aksi untuk isi halaman. Halaman sudah dijaga server, jadi identitas pasti ada. */
@@ -160,18 +155,15 @@ export function useDataAruna(): NilaiDataAruna {
       ...halaman,
       hakAkses: identitas.hakAkses,
     };
-    return {
-      ...dasar,
-      ...perubahan.lain,
-      berkas: gabungBerkas(dasar.berkas, perubahan.berkas),
-    };
+    // Berkas selalu dari server; hanya data Panel Admin yang bisa ditimpa memori.
+    return { ...dasar, ...perubahan.lain, berkas: dasar.berkas };
   }, [halaman, identitas.hakAkses, perubahan]);
 
   // Dua aksi beruntun sebelum render ulang memakai hasil aksi pertama.
   const terakhir = useRef<{ dasar: DataAruna; hasil: DataAruna } | null>(null);
 
   const kirim = useCallback(
-    (aksi: Aksi) => {
+    (aksi: AksiAdmin) => {
       const sebelum = terakhir.current?.dasar === data ? terakhir.current.hasil : data;
       const hasil = jalankanAksi(sebelum, aksi, {
         oleh: pengguna,
