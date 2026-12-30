@@ -1,8 +1,7 @@
 "use client";
 
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -14,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { DialogGantiSandi } from "@/components/aplikasi/dialog-ganti-sandi";
 import { keluarDanMuatUlang, PESAN_GAGAL_KELUAR } from "@/lib/keluar";
 
 function inisial(nama: string): string {
@@ -22,8 +22,8 @@ function inisial(nama: string): string {
 }
 
 /**
- * Profil di kanan atas bilah atas, dengan menu berisi ganti kata sandi dan keluar. Di layar
- * ponsel hanya avatar; nama dan role tampil di dalam menunya.
+ * Profil di kanan atas bilah atas, dengan menu berisi ganti kata sandi (modal) dan keluar.
+ * Di layar ponsel hanya avatar; nama dan role tampil di dalam menunya.
  */
 export function ProfilPengguna({
   nama,
@@ -34,7 +34,8 @@ export function ProfilPengguna({
   username: string;
   labelPeran: string;
 }) {
-  const router = useRouter();
+  const pemicu = useRef<HTMLButtonElement>(null);
+  const [gantiSandi, setGantiSandi] = useState<{ tujuan: string } | null>(null);
   // Tetap `true` sampai halaman berpindah; kembali `false` bila logout gagal.
   const [sedangKeluar, setSedangKeluar] = useState(false);
 
@@ -49,42 +50,56 @@ export function ProfilPengguna({
     }
   };
 
+  // Modal di luar DropdownMenuContent: bila di dalam, ikut hilang saat menunya
+  // tertutup. Halaman yang sedang dibuka dicatat saat modal dibuka.
+  const bukaGantiSandi = () =>
+    setGantiSandi({ tujuan: window.location.pathname + window.location.search });
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Profil ${nama}`}
-        className="flex items-center gap-2 rounded-lg p-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:pr-2"
-      >
-        <Avatar className="size-9">
-          <AvatarFallback className="bg-primary text-xs text-primary-foreground">
-            {inisial(nama)}
-          </AvatarFallback>
-        </Avatar>
-        <span className="hidden max-w-40 min-w-0 flex-col sm:flex">
-          <span className="truncate text-sm font-medium">{nama}</span>
-          <span className="truncate text-xs text-muted-foreground">{labelPeran}</span>
-        </span>
-        <ChevronDown className="hidden size-4 shrink-0 sm:block" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex flex-col gap-0.5">
-            <span className="truncate font-medium text-foreground sm:hidden">{nama}</span>
-            <span className="truncate sm:hidden">{labelPeran}</span>
-            <span className="truncate">Masuk sebagai @{username}</span>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/ganti-sandi")}>
-          <KeyRound />
-          Ganti kata sandi
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" disabled={sedangKeluar} onClick={keluar}>
-          <LogOut />
-          {sedangKeluar ? "Keluar..." : "Keluar"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          ref={pemicu}
+          aria-label={`Profil ${nama}`}
+          className="flex items-center gap-2 rounded-lg p-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:pr-2"
+        >
+          <Avatar className="size-9">
+            <AvatarFallback className="bg-primary text-xs text-primary-foreground">
+              {inisial(nama)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="hidden max-w-40 min-w-0 flex-col sm:flex">
+            <span className="truncate text-sm font-medium">{nama}</span>
+            <span className="truncate text-xs text-muted-foreground">{labelPeran}</span>
+          </span>
+          <ChevronDown className="hidden size-4 shrink-0 sm:block" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="flex flex-col gap-0.5">
+              <span className="truncate font-medium text-foreground sm:hidden">{nama}</span>
+              <span className="truncate sm:hidden">{labelPeran}</span>
+              <span className="truncate">Masuk sebagai @{username}</span>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={bukaGantiSandi}>
+            <KeyRound />
+            Ganti kata sandi
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" disabled={sedangKeluar} onClick={keluar}>
+            <LogOut />
+            {sedangKeluar ? "Keluar..." : "Keluar"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DialogGantiSandi
+        open={gantiSandi !== null}
+        onOpenChange={(buka) => !buka && setGantiSandi(null)}
+        tujuan={gantiSandi?.tujuan ?? "/"}
+        finalFocus={pemicu}
+      />
+    </>
   );
 }
 

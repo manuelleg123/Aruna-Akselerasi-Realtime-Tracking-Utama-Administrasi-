@@ -1,15 +1,8 @@
 import { ShieldX } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { LatarPublik } from "@/components/latar-publik";
+import { KartuPublik, LatarPublik } from "@/components/latar-publik";
 import { TombolKeluar } from "@/components/tombol-keluar";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { PESAN_TOLAK } from "@/lib/data/identitas";
 import { ambilIdentitas } from "@/lib/sesi";
 
@@ -21,9 +14,11 @@ import { ambilIdentitas } from "@/lib/sesi";
 export default function HalamanAkunDitolak() {
   return (
     <LatarPublik>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Memeriksa akun...</p>}>
-        <IsiAkunDitolak />
-      </Suspense>
+      <KartuPublik>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Memeriksa akun...</p>}>
+          <IsiAkunDitolak />
+        </Suspense>
+      </KartuPublik>
     </LatarPublik>
   );
 }
@@ -31,20 +26,18 @@ export default function HalamanAkunDitolak() {
 async function IsiAkunDitolak() {
   const identitas = await ambilIdentitas();
   if (identitas.status === "tanpa-sesi") redirect("/login");
-  if (identitas.status === "aktif") redirect("/dashboard");
+  if (identitas.status === "aktif") redirect("/");
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-xl">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="flex items-center gap-2 font-heading text-lg font-medium">
           <ShieldX className="size-5 text-destructive" aria-hidden />
           Akun tidak bisa dipakai
-        </CardTitle>
-        <CardDescription>{PESAN_TOLAK[identitas.alasan]}</CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <TombolKeluar variant="default" />
-      </CardFooter>
-    </Card>
+        </h2>
+        <p className="text-muted-foreground">{PESAN_TOLAK[identitas.alasan]}</p>
+      </div>
+      <TombolKeluar variant="default" />
+    </div>
   );
 }

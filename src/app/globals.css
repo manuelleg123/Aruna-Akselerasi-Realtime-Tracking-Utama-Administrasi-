@@ -40,6 +40,15 @@
   --color-status-lengkap-latar: var(--status-lengkap-latar);
   --color-status-ppspm: var(--status-ppspm);
   --color-status-ppspm-latar: var(--status-ppspm-latar);
+  --color-publik-awal: var(--publik-awal);
+  --color-publik-tengah: var(--publik-tengah);
+  --color-publik-akhir: var(--publik-akhir);
+  --color-publik-biru: var(--publik-biru);
+  --color-publik-oranye: var(--publik-oranye);
+  --color-publik-hijau: var(--publik-hijau);
+  --color-publik-abu: var(--publik-abu);
+  --color-masuk-awal: var(--masuk-awal);
+  --color-masuk-akhir: var(--masuk-akhir);
   --color-status-bayar: var(--status-bayar);
   --color-status-bayar-latar: var(--status-bayar-latar);
   --color-status-selesai: var(--status-selesai);
@@ -123,6 +132,20 @@
   --status-bayar-latar: oklch(0.95 0.03 200);
   --status-selesai: oklch(0.45 0.03 257);
   --status-selesai-latar: oklch(0.94 0.01 257);
+  /*
+   * Halaman publik (login, ganti kata sandi, akun ditolak): gradasi biru muda
+   * ke oranye muda seperti matahari terbit di logo, dan lingkaran hiasan.
+   * Tombol Masuk: gradasi biru, teks putih minimal 4,5:1 di kedua ujung.
+   */
+  --publik-awal: oklch(0.9 0.06 235);
+  --publik-tengah: oklch(0.97 0.012 240);
+  --publik-akhir: oklch(0.94 0.06 65);
+  --publik-biru: oklch(0.78 0.11 245);
+  --publik-oranye: oklch(0.84 0.09 55);
+  --publik-hijau: oklch(0.85 0.09 140);
+  --publik-abu: oklch(0.8 0.03 255);
+  --masuk-awal: oklch(0.501 0.281 263.83);
+  --masuk-akhir: oklch(0.52 0.17 252);
 }
 
 .dark {
@@ -174,6 +197,15 @@
   --status-bayar-latar: oklch(0.3 0.045 200);
   --status-selesai: oklch(0.85 0.02 257);
   --status-selesai-latar: oklch(0.31 0.02 257);
+  --publik-awal: oklch(0.2 0.06 255);
+  --publik-tengah: oklch(0.17 0.03 260);
+  --publik-akhir: oklch(0.25 0.07 50);
+  --publik-biru: oklch(0.45 0.1 250);
+  --publik-oranye: oklch(0.5 0.1 50);
+  --publik-hijau: oklch(0.5 0.08 140);
+  --publik-abu: oklch(0.55 0.03 255);
+  --masuk-awal: oklch(0.501 0.281 263.83);
+  --masuk-akhir: oklch(0.52 0.17 252);
 }
 
 @layer base {
@@ -197,4 +229,17 @@
     transparent 0.5px
   );
   mask-image: radial-gradient(80% 70% at 50% 50%, black 0%, transparent 90%);
+}
+
+/* Lingkaran hiasan halaman publik bergerak pelan naik turun. */
+@keyframes melayang {
+  50% {
+    translate: 0 -12px;
+  }
+}
+@utility animasi-melayang {
+  animation: melayang 9s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
