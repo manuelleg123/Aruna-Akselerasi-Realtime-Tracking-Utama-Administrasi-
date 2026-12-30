@@ -1,19 +1,29 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { IsianSandi } from "@/components/isian-sandi";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { keluarSetelahGantiSandi } from "@/lib/keluar";
 import { alamatLoginSetelahGantiSandi } from "@/lib/tujuan-aman";
 import { skemaGantiKataSandi, type InputGantiKataSandi } from "@/lib/validasi/kata-sandi";
 import { gantiKataSandi } from "./actions";
 
-const ISIAN: { nama: keyof InputGantiKataSandi; label: string; autoComplete: string }[] = [
+const ISIAN: {
+  nama: keyof InputGantiKataSandi;
+  label: string;
+  autoComplete: string;
+  placeholder?: string;
+}[] = [
   { nama: "sandiLama", label: "Kata sandi lama", autoComplete: "current-password" },
-  { nama: "sandiBaru", label: "Kata sandi baru", autoComplete: "new-password" },
+  {
+    nama: "sandiBaru",
+    label: "Kata sandi baru",
+    autoComplete: "new-password",
+    placeholder: "Minimal 8 karakter",
+  },
   { nama: "ulangiSandi", label: "Ulangi kata sandi baru", autoComplete: "new-password" },
 ];
 
@@ -28,8 +38,20 @@ const ISIAN: { nama: keyof InputGantiKataSandi; label: string; autoComplete: str
  * pengguna kembali ke form ini (lihat README, "Setelah ganti kata sandi").
  * Logout juga bukan di server action: `revokeOtherSessions` membuat sesi
  * baru, sedangkan header permintaan action masih membawa sesi lama.
+ *
+ * Dipakai di halaman /ganti-sandi (tombol simpan selebar kartu) dan di modal
+ * dari menu profil (`onBatal` diisi: tombol Batal dan Simpan di kanan bawah).
+ * `onMenyimpan` memberi tahu modal agar tidak bisa ditutup selama menyimpan.
  */
-export function FormGantiSandi({ tujuan }: { tujuan: string }) {
+export function FormGantiSandi({
+  tujuan,
+  onBatal,
+  onMenyimpan,
+}: {
+  tujuan: string;
+  onBatal?: () => void;
+  onMenyimpan?: (menyimpan: boolean) => void;
+}) {
   const [galat, setGalat] = useState<string | null>(null);
   // Tetap `true` sampai halaman berpindah, agar tombol tidak bisa ditekan lagi.
   const [berpindah, setBerpindah] = useState(false);
@@ -42,9 +64,15 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
     setGalat(null);
     const hasil = await gantiKataSandi(data);
     if (!hasil.ok) {
-      setGalat(hasil.pesan);
+      // Pesan per isian sudah tampil di bawah isiannya; pesan umum hanya bila tidak ada.
+      if (!hasil.galat) setGalat(hasil.pesan);
       for (const [nama, pesan] of Object.entries(hasil.galat ?? {})) {
-        if (pesan?.[0]) form.setError(nama as keyof InputGantiKataSandi, { message: pesan[0] });
+        if (pesan?.[0])
+          form.setError(
+            nama as keyof InputGantiKataSandi,
+            { message: pesan[0] },
+            { shouldFocus: true },
+          );
       }
       return;
     }
@@ -53,6 +81,7 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
     await keluarSetelahGantiSandi(alamatLoginSetelahGantiSandi(tujuan));
   }
   const menyimpan = form.formState.isSubmitting || berpindah;
+  useEffect(() => onMenyimpan?.(menyimpan), [menyimpan, onMenyimpan]);
 
   return (
     <form onSubmit={form.handleSubmit(kirim)} noValidate>
@@ -65,12 +94,13 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor={isian.nama}>{isian.label}</FieldLabel>
-                <Input
+                <IsianSandi
                   {...field}
                   id={isian.nama}
-                  type="password"
+                  placeholder={isian.placeholder}
                   autoComplete={isian.autoComplete}
                   aria-invalid={fieldState.invalid}
+                  className="h-10"
                 />
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
@@ -82,9 +112,26 @@ export function FormGantiSandi({ tujuan }: { tujuan: string }) {
             {galat}
           </p>
         )}
-        <Button type="submit" disabled={menyimpan}>
-          {menyimpan ? "Menyimpan..." : "Simpan kata sandi baru"}
-        </Button>
+        {onBatal ? (
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={onBatal}
+              disabled={menyimpan}
+            >
+              Batal
+            </Button>
+            <Button type="submit" size="lg" disabled={menyimpan}>
+              {menyimpan ? "Menyimpan..." : "Simpan kata sandi baru"}
+            </Button>
+          </div>
+        ) : (
+          <Button type="submit" size="lg" disabled={menyimpan}>
+            {menyimpan ? "Menyimpan..." : "Simpan kata sandi baru"}
+          </Button>
+        )}
       </FieldGroup>
     </form>
   );

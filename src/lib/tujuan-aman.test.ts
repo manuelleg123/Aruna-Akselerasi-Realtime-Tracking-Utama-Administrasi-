@@ -7,9 +7,18 @@ describe("tujuanAman", () => {
   });
 
   it("menolak alamat luar dan memakai bawaan", () => {
-    for (const nilai of ["https://jahat.example", "//jahat.example", "/\\jahat.example", "lacak", "", null, undefined]) {
-      expect(tujuanAman(nilai)).toBe("/dashboard");
+    for (const nilai of [
+      "https://jahat.example",
+      "//jahat.example",
+      "/\\jahat.example",
+      "lacak",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(tujuanAman(nilai)).toBe("/");
     }
+    expect(tujuanAman("/")).toBe("/");
     expect(tujuanAman("//x", "/lacak")).toBe("/lacak");
   });
 });
@@ -21,7 +30,7 @@ describe("tujuanSetelahMasuk", () => {
     expect(tujuanSetelahMasuk("/berkas/SPJ-26-001")).toBe("/berkas/SPJ-26-001");
   });
 
-  it("/login dan /ganti-sandi (dengan query atau subpath) diganti /dashboard", () => {
+  it("/login dan /ganti-sandi (dengan query atau subpath) diganti /", () => {
     for (const nilai of [
       "/login",
       "/login?pesan=sandi-diganti",
@@ -31,15 +40,22 @@ describe("tujuanSetelahMasuk", () => {
       "/ganti-sandi/",
       "/ganti-sandi#x",
     ]) {
-      expect(tujuanSetelahMasuk(nilai), nilai).toBe("/dashboard");
+      expect(tujuanSetelahMasuk(nilai), nilai).toBe("/");
     }
     // Hanya path yang persis, bukan awalan nama.
     expect(tujuanSetelahMasuk("/login-lain")).toBe("/login-lain");
   });
 
-  it("alamat luar dan kosong menjadi /dashboard", () => {
-    for (const nilai of ["https://jahat.example", "//jahat.example", "/\\jahat.example", "", null, undefined]) {
-      expect(tujuanSetelahMasuk(nilai)).toBe("/dashboard");
+  it("alamat luar dan kosong menjadi /", () => {
+    for (const nilai of [
+      "https://jahat.example",
+      "//jahat.example",
+      "/\\jahat.example",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(tujuanSetelahMasuk(nilai)).toBe("/");
     }
   });
 });
@@ -47,7 +63,11 @@ describe("tujuanSetelahMasuk", () => {
 describe("alamatLoginSetelahGantiSandi", () => {
   const urai = (alamat: string) => {
     const url = new URL(alamat, "http://aruna.lokal");
-    return { path: url.pathname, pesan: url.searchParams.get("pesan"), callbackURL: url.searchParams.get("callbackURL") };
+    return {
+      path: url.pathname,
+      pesan: url.searchParams.get("pesan"),
+      callbackURL: url.searchParams.get("callbackURL"),
+    };
   };
 
   it("ke /login dengan pesan berhasil dan halaman yang semula dibuka", () => {
@@ -61,9 +81,9 @@ describe("alamatLoginSetelahGantiSandi", () => {
     );
   });
 
-  it("callbackURL /ganti-sandi, /login, atau alamat luar menjadi /dashboard", () => {
+  it("callbackURL /ganti-sandi, /login, atau alamat luar menjadi /", () => {
     for (const nilai of ["/ganti-sandi", "/login?pesan=x", "https://jahat.example", null]) {
-      expect(urai(alamatLoginSetelahGantiSandi(nilai)).callbackURL, String(nilai)).toBe("/dashboard");
+      expect(urai(alamatLoginSetelahGantiSandi(nilai)).callbackURL, String(nilai)).toBe("/");
     }
   });
 });

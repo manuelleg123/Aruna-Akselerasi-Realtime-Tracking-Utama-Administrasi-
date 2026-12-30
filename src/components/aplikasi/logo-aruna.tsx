@@ -42,11 +42,11 @@ export function GambarLogoAruna({
   );
 }
 
-/** Logo di kiri atas sidebar, tautan ke dashboard. */
+/** Logo di kiri atas sidebar, tautan ke halaman utama sesuai role (alamat awal). */
 export function LogoAruna({ onClick }: { onClick?: () => void }) {
   return (
     <Link
-      href="/dashboard"
+      href="/"
       onClick={onClick}
       className="flex items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >

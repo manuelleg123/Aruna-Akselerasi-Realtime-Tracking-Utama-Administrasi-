@@ -219,8 +219,8 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 
 | Path | Akses | Isi |
 |---|---|---|
-| `/` | Publik | Beranda dengan tautan login dan ke aplikasi |
-| `/login` | Publik | Login dengan username dan kata sandi. Setelah masuk, pengguna dibawa ke `callbackURL` yang aman (/login dan /ganti-sandi diganti /dashboard). `?pesan=sandi-diganti` menampilkan pemberitahuan berhasil di atas form; nilai `pesan` lain diabaikan |
+| `/` | | Tanpa tampilan, hanya mengarahkan: belum login (atau sesi berakhir) ke `/login`; kata sandi awal ke `/ganti-sandi`; pegawai nonaktif ke `/akun-ditolak`; selebihnya ke menu pertama yang boleh dibuka, yaitu `/dashboard`, atau `/lacak` untuk role tanpa Dashboard (Pelaksana, PJ kegiatan) |
+| `/login` | Publik | Login dengan username dan kata sandi (tombol mata untuk menampilkan kata sandi), di kartu bergaya latar gradasi biru muda ke oranye muda. "Ingat saya" bawaannya tidak dicentang: sesi berakhir saat peramban ditutup; bila dicentang, sesi bertahan. Setelah masuk, pengguna dibawa dengan muat ulang penuh ke `callbackURL` yang aman, bawaannya `/` (/login dan /ganti-sandi juga diganti `/`). Pengguna yang sesinya masih sah diarahkan ke `/`, kecuali bila membawa `?pesan=`. `?pesan=sandi-diganti` menampilkan pemberitahuan berhasil di atas form; nilai `pesan` lain diabaikan |
 | `/dashboard` | Menu Dashboard | 4 kartu KPI berwarna, jumlah berkas perlu ditindaklanjuti, 5 berkas paling lama tertahan ("Lihat lebih" ke daftar tersaring) sejajar dengan berkas per status (11 status), lama proses per tahap, kekurangan tersering, progres per kegiatan |
 | `/register` | Menu Daftar Pengajuan Berkas | Tabel berhalaman (10 sampai 50 per halaman, semua kolom bisa diurutkan) dengan cari, filter status dan kegiatan, "hanya yang melewati batas", dan "perlu perhatian". Kartu di ponsel memakai halaman yang sama |
 | `/berkas/[id]` | Menu Daftar Pengajuan Berkas | Detail berkas: indikator 5 langkah, tombol aksi sesuai pengguna, checklist kelengkapan dan PPK, catatan PPSPM, catatan pengendalian, riwayat |
@@ -229,10 +229,10 @@ Tim Administrasi adalah pengguna ber-role Pengelola keuangan atau Kasubbag Umum.
 | `/referensi` | Kasubbag Umum dan Administrator (Data Referensi) | Dua tab, Kegiatan dan Distrik Tujuan: daftar dengan pencarian, status aktif, dan jumlah berkas; tambah, ganti nama (dengan konfirmasi jumlah berkas yang ikut berubah), nonaktifkan, dan aktifkan kembali. Tidak ada hapus |
 | `/admin/pengguna` | Administrator (Panel Admin) | Daftar pengguna termasuk yang nonaktif (tambah lewat modal dengan username; ubah tim dan role; reset kata sandi; nonaktifkan dan aktifkan lagi), penunjukan PPK, PPSPM, Bendahara (tiga orang berbeda), dan Administrator (maks. 2), matriks hak akses menu |
 | `/admin` | | Dialihkan ke `/admin/pengguna` |
-| `/ganti-sandi` | Login | Ganti kata sandi (juga dari menu profil). Pegawai yang masih memakai kata sandi awal diarahkan ke sini. Setelah berhasil, semua sesi diakhiri dan pengguna dibawa ke `/login` untuk masuk dengan kata sandi baru, lalu kembali ke halaman yang semula dibuka. Bila gagal, tetap di form dengan pesan kesalahannya |
+| `/ganti-sandi` | Login | Ganti kata sandi wajib: pegawai yang masih memakai kata sandi awal diarahkan ke sini dan hanya bisa keluar lewat tombol Keluar. Ganti kata sandi sukarela memakai modal dari menu profil (form yang sama, halaman di belakangnya tidak berpindah; Batal, tombol silang, atau Esc menutupnya, menekan di luar modal tidak). Bila halaman ini dibuka langsung tanpa kewajiban, tersedia tombol "Kembali ke halaman utama" ke `/`. Setelah berhasil, semua sesi diakhiri dan pengguna dibawa ke `/login` untuk masuk dengan kata sandi baru, lalu kembali ke halaman yang semula dibuka. Bila gagal, tetap di form dengan pesan kesalahannya |
 | `/akun-ditolak` | Login | Pesan untuk pegawai nonaktif atau akun tanpa data pegawai, dengan tombol keluar |
 
-Semua halaman di atas, kecuali `/` dan `/login`, wajib login. Dashboard, Daftar Pengajuan Berkas, dan Lacak SPJ menyegarkan datanya sendiri tiap 60 detik selama tab terlihat. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
+Semua halaman di atas, kecuali `/login`, wajib login. Dashboard, Daftar Pengajuan Berkas, dan Lacak SPJ menyegarkan datanya sendiri tiap 60 detik selama tab terlihat. Halaman yang dibuka tanpa hak menu menampilkan "Akses ditolak" dari server, tanpa isi halaman.
 
 Pendaftaran mandiri dan login lewat email dimatikan. Endpoint Better Auth `/update-user` (mengubah nama atau username sendiri) dan `/is-username-available` (menebak username terdaftar) juga dimatikan (`disabledPaths` di `src/lib/auth.ts`). Akun baru dibuat Administrator dari Panel Admin (atau lewat seed untuk data awal).
 
